@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -18,8 +19,15 @@ EVENTS_LOG = os.path.join(BASE_DIR, "events.log")
 DASHBOARD_HTML = os.path.join(BASE_DIR, "index.html")
 
 BINANCE_FAPI = "https://fapi.binance.com"
+OKX_API = "https://www.okx.com"
 USER_AGENT = "PaperEMABot/1.0 (read-only market monitor)"
 BAR_4H_MS = 4 * 3600 * 1000
+ACTIVE_EXCHANGE = "binance"  # auto-switches to 'okx' on geo-block (HTTP 451/403)
+
+
+def okx_inst(symbol):
+    base = symbol.replace("USDT", "")
+    return f"{base}-USDT-SWAP"
 
 
 def utc_now_ms():
@@ -182,22 +190,56 @@ def log_event(msg):
         f.write(line + "\n")
 
 
-def api_get_json(path, retries=3):
-    url = BINANCE_FAPI + path
+def api_get_json(url_or_path, retries=3):
+    url = url_or_path if url_or_path.startswith("http") else (BINANCE_FAPI + url_or_path)
     last_err = None
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            last_err = e
+            if e.code in (451, 403):
+                # Do not retry geo-blocks repeatedly
+                raise RuntimeError(f"GET {url} failed: HTTP Error {e.code}")
+            if attempt < retries - 1:
+                time.sleep(1.5 * (attempt + 1))
         except Exception as e:
             last_err = e
             if attempt < retries - 1:
                 time.sleep(1.5 * (attempt + 1))
-    raise RuntimeError(f"GET {path} failed: {last_err}")
+    raise RuntimeError(f"GET {url} failed: {last_err}")
+
+
+def detect_exchange():
+    global ACTIVE_EXCHANGE
+    if ACTIVE_EXCHANGE == "okx":
+        return "okx"
+    try:
+        api_get_json("/fapi/v1/ticker/bookTicker?symbol=BTCUSDT", retries=1)
+        ACTIVE_EXCHANGE = "binance"
+    except Exception as e:
+        if "451" in str(e) or "403" in str(e):
+            ACTIVE_EXCHANGE = "okx"
+            log_event(f"Binance Futures blocked on this runner ({e}); switching to OKX USDT-SWAP public API.")
+        else:
+            raise
+    return ACTIVE_EXCHANGE
 
 
 def fetch_closed_4h_bars(symbol, limit=300):
+    if ACTIVE_EXCHANGE == "okx":
+        d = api_get_json(f"{OKX_API}/api/v5/market/candles?instId={okx_inst(symbol)}&bar=4H&limit={limit}")
+        closed = []
+        for k in d.get("data", []):
+            if str(k[8]) != "1":
+                continue
+            ot = int(k[0])
+            closed.append((ot, float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5]), ot + BAR_4H_MS - 1))
+        closed.sort(key=lambda x: x[0])
+        return closed
+
     raw = api_get_json(f"/fapi/v1/klines?symbol={symbol}&interval=4h&limit={limit}")
     now_ms = utc_now_ms()
     closed = []
@@ -211,6 +253,12 @@ def fetch_closed_4h_bars(symbol, limit=300):
 
 
 def fetch_book_ticker(symbol):
+    if ACTIVE_EXCHANGE == "okx":
+        d = api_get_json(f"{OKX_API}/api/v5/market/ticker?instId={okx_inst(symbol)}")
+        row = d["data"][0]
+        bid, ask = float(row["bidPx"]), float(row["askPx"])
+        return bid, ask, (bid + ask) / 2.0
+
     d = api_get_json(f"/fapi/v1/ticker/bookTicker?symbol={symbol}")
     bid = float(d["bidPrice"])
     ask = float(d["askPrice"])
@@ -218,6 +266,15 @@ def fetch_book_ticker(symbol):
 
 
 def fetch_premium_index(symbol):
+    if ACTIVE_EXCHANGE == "okx":
+        mp_d = api_get_json(f"{OKX_API}/api/v5/public/mark-price?instType=SWAP&instId={okx_inst(symbol)}")
+        fr_d = api_get_json(f"{OKX_API}/api/v5/public/funding-rate?instId={okx_inst(symbol)}")
+        return {
+            "mark_price": float(mp_d["data"][0]["markPx"]),
+            "last_funding_rate": float(fr_d["data"][0]["fundingRate"]),
+            "next_funding_time": int(fr_d["data"][0]["fundingTime"]),
+        }
+
     d = api_get_json(f"/fapi/v1/premiumIndex?symbol={symbol}")
     return {
         "mark_price": float(d["markPrice"]),
@@ -229,6 +286,17 @@ def fetch_premium_index(symbol):
 def fetch_funding_since(symbol, start_ms, end_ms):
     if start_ms >= end_ms:
         return []
+    if ACTIVE_EXCHANGE == "okx":
+        d = api_get_json(f"{OKX_API}/api/v5/public/funding-rate-history?instId={okx_inst(symbol)}&limit=100")
+        out = []
+        for x in d.get("data", []):
+            ft = int(x["fundingTime"])
+            if start_ms <= ft <= end_ms:
+                rate = float(x.get("realizedRate") or x.get("fundingRate") or 0.0)
+                out.append((ft, rate))
+        out.sort()
+        return out
+
     raw = api_get_json(
         f"/fapi/v1/fundingRate?symbol={symbol}&startTime={start_ms}&endTime={end_ms}&limit=100"
     )
@@ -242,6 +310,17 @@ def fetch_funding_since(symbol, start_ms, end_ms):
 def fetch_catchup_5m(symbol, start_ms, end_ms):
     if start_ms >= end_ms:
         return []
+    if ACTIVE_EXCHANGE == "okx":
+        d = api_get_json(f"{OKX_API}/api/v5/market/candles?instId={okx_inst(symbol)}&bar=5m&limit=300")
+        out = []
+        for k in d.get("data", []):
+            ot = int(k[0])
+            ct = ot + 5 * 60 * 1000 - 1
+            if ct >= start_ms and ot <= end_ms:
+                out.append((ot, float(k[1]), float(k[2]), float(k[3]), float(k[4]), ct))
+        out.sort(key=lambda x: x[0])
+        return out
+
     raw = api_get_json(
         f"/fapi/v1/klines?symbol={symbol}&interval=5m&startTime={start_ms}&endTime={end_ms}&limit=1500"
     )
@@ -484,6 +563,7 @@ def check_exit_catchup_and_live(state, cfg, marks, bids, asks):
 
 
 def run_cycle(state, cfg):
+    detect_exchange()
     now_ms = utc_now_ms()
     # Expected open_time of the most recently closed 4h bar
     expected_closed_open_ms = ((now_ms // BAR_4H_MS) - 1) * BAR_4H_MS
@@ -629,6 +709,7 @@ def run_cycle(state, cfg):
             state["equity_history"] = hist[-5000:]
 
     state["last_poll_ms"] = now_ms
+    state["data_source"] = "OKX USDT-SWAP" if ACTIVE_EXCHANGE == "okx" else "Binance Futures"
     state["snapshots"] = snapshots
     ensure_daily_snapshots(state, now_ms, eq)
     save_state(state)
@@ -764,6 +845,7 @@ def render_dashboard(state, cfg, eq, marks):
     m_cls = "bull-txt" if cur_p["month"]["mtm_pnl"] >= 0 else "bear-txt"
     y_cls = "bull-txt" if cur_p["year"]["mtm_pnl"] >= 0 else "bear-txt"
     tot_fund_disp = 0.0 if abs(state["total_funding_usd"]) < 1e-9 else -state["total_funding_usd"]
+    src_label = state.get("data_source", "Binance Futures")
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
     refresh_sec = 60 if in_ci else int(cfg["poll_seconds"])
     update_note = (
@@ -810,7 +892,7 @@ def render_dashboard(state, cfg, eq, marks):
   <div class="sub">
     Cập nhật: {fmt_local(state['last_poll_ms'])} · Đóng nến 4h tiếp theo sau: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>
     · Rủi ro: <b>{cfg['risk_pct']*100:.1f}%/lệnh</b> (tối đa {cfg['max_lev_per_sym']:.1f}×/coin)
-    · Phí Taker giả định: {cfg['fee_side']*200:.2f}%/vòng · {update_note}
+    · Nguồn giá: <b>{html.escape(src_label)}</b> · Phí Taker giả định: {cfg['fee_side']*200:.2f}%/vòng · {update_note}
   </div>
 
   <div class="grid">
@@ -978,7 +1060,14 @@ def main():
                     help="Show daily/monthly/yearly PnL breakdown (optional: day|month|year|all)")
     ap.add_argument("--reset", action="store_true", help="Reset paper wallet back to config start_equity")
     ap.add_argument("--risk", type=float, default=None, help="Override risk_pct (e.g. 0.01 or 0.02)")
+    ap.add_argument("--source", choices=["auto", "binance", "okx"], default="auto", help="Market data source")
     args = ap.parse_args()
+
+    global ACTIVE_EXCHANGE
+    if args.source == "okx":
+        ACTIVE_EXCHANGE = "okx"
+    else:
+        ACTIVE_EXCHANGE = "binance"
 
     cfg = load_config()
     if args.risk is not None:
