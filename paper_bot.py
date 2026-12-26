@@ -722,7 +722,7 @@ def build_equity_svg(hist, start_eq):
         pts = [(0, start_eq), (1, start_eq)]
     else:
         pts = hist
-    w, h, pad = 760, 170, 26
+    w, h, pad = 760, 190, 26
     vals = [p[1] for p in pts]
     vmin = min(min(vals), start_eq * 0.995)
     vmax = max(max(vals), start_eq * 1.005)
@@ -731,27 +731,36 @@ def build_equity_svg(hist, start_eq):
     for idx, (_, v) in enumerate(pts):
         x = pad + idx * (w - 2 * pad) / max(len(pts) - 1, 1)
         y = h - pad - (v - vmin) / span * (h - 2 * pad)
-        coords.append(f"{x:.1f},{y:.1f}")
+        coords.append((x, y))
+    poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in coords)
+    area = f"{coords[0][0]:.1f},{h-pad:.1f} {poly} {coords[-1][0]:.1f},{h-pad:.1f}"
     y0 = h - pad - (start_eq - vmin) / span * (h - 2 * pad)
-    color = "#22c55e" if vals[-1] >= start_eq else "#ef4444"
+    color = "#34d399" if vals[-1] >= start_eq else "#f87171"
+    lx, ly = coords[-1]
     return (
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:auto;display:block">'
+        f'<defs><linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0%" stop-color="{color}" stop-opacity="0.28"/>'
+        f'<stop offset="100%" stop-color="{color}" stop-opacity="0.0"/>'
+        f'</linearGradient></defs>'
         f'<line x1="{pad}" y1="{y0:.1f}" x2="{w-pad}" y2="{y0:.1f}" stroke="#475569" stroke-dasharray="4,4" stroke-width="1"/>'
-        f'<polyline fill="none" stroke="{color}" stroke-width="2.2" points="{" ".join(coords)}"/>'
-        f'<text x="{pad}" y="16" fill="#94a3b8" font-size="11">Max ${vmax:,.2f}</text>'
-        f'<text x="{pad}" y="{h-8}" fill="#94a3b8" font-size="11">Min ${vmin:,.2f}</text>'
-        f'<text x="{w-pad}" y="{y0-4:.1f}" text-anchor="end" fill="#94a3b8" font-size="10">Gốc ${start_eq:,.0f}</text>'
+        f'<polygon fill="url(#eqGrad)" points="{area}"/>'
+        f'<polyline fill="none" stroke="{color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="{poly}"/>'
+        f'<circle cx="{lx:.1f}" cy="{ly:.1f}" r="4.5" fill="{color}"/>'
+        f'<text x="{pad}" y="16" fill="#94a3b8" font-size="11">Cao ${vmax:,.2f}</text>'
+        f'<text x="{pad}" y="{h-7}" fill="#94a3b8" font-size="11">Thấp ${vmin:,.2f}</text>'
+        f'<text x="{w-pad}" y="{y0-5:.1f}" text-anchor="end" fill="#94a3b8" font-size="10">Gốc ${start_eq:,.0f}</text>'
         f'</svg>'
     )
 
 
 def build_pnl_rows_html(rows):
     if not rows:
-        return "<tr><td colspan='8' style='text-align:center;color:#94a3b8;padding:16px'>Chưa có dữ liệu.</td></tr>"
+        return "<tr><td colspan='8' class='empty-cell'>Chưa có dữ liệu.</td></tr>"
     out = ""
     for r in rows:
-        cls = "bull-txt" if r["mtm_pnl"] >= 0 else "bear-txt"
-        rcls = "bull-txt" if r["realized_pnl"] >= 0 else "bear-txt"
+        cls = "pos" if r["mtm_pnl"] >= 0 else "neg"
+        rcls = "pos" if r["realized_pnl"] >= 0 else "neg"
         wr_txt = f"{r['closed_n']} ({r['wr']:.1f}%)" if r["wr"] is not None else "0"
         f_val = 0.0 if abs(r["funding"]) < 1e-9 else -r["funding"]
         fee_val = 0.0 if abs(r["fees"]) < 1e-9 else -r["fees"]
@@ -770,12 +779,37 @@ def build_pnl_rows_html(rows):
     return out
 
 
+def build_pnl_cards_html(rows):
+    if not rows:
+        return "<div class='empty-box'>Chưa có dữ liệu kỳ này.</div>"
+    out = ""
+    for r in rows:
+        cls = "pos" if r["mtm_pnl"] >= 0 else "neg"
+        pill = "pill-pos" if r["mtm_pnl"] >= 0 else "pill-neg"
+        wr_txt = f"{r['closed_n']} lệnh · WR {r['wr']:.0f}%" if r["wr"] is not None else "0 lệnh đóng"
+        f_val = 0.0 if abs(r["funding"]) < 1e-9 else -r["funding"]
+        fee_val = 0.0 if abs(r["fees"]) < 1e-9 else -r["fees"]
+        out += (
+            f"<div class='mini-card'>"
+            f"<div class='mc-top'><b>{html.escape(r['period'])}</b>"
+            f"<span class='pill {pill}'>{r['mtm_pnl']:+,.2f}$ ({r['mtm_pct']:+.2f}%)</span></div>"
+            f"<div class='mc-grid'>"
+            f"<div><span>Đầu → Cuối</span><b>${r['open_eq']:,.2f} → ${r['close_eq']:,.2f}</b></div>"
+            f"<div><span>Lãi chốt</span><b class='{cls}'>{r['realized_pnl']:+,.2f}$</b></div>"
+            f"<div><span>Khối lượng</span><b>{wr_txt}</b></div>"
+            f"<div><span>Phí / Funding</span><b>{fee_val:+.2f}$ / {f_val:+.2f}$</b></div>"
+            f"</div></div>"
+        )
+    return out
+
+
 def render_dashboard(state, cfg, eq, marks):
     start_eq = state["start_equity"]
     pnl = eq - start_eq
     pnl_pct = pnl / start_eq * 100.0
     unreal = eq - state["cash"]
     n_closed = len(state["closed_trades"])
+    n_open = len(state["open_positions"])
     wins = sum(1 for t in state["closed_trades"] if t["net_pnl_usd"] > 0)
     wr = (wins / n_closed * 100.0) if n_closed > 0 else 0.0
 
@@ -784,47 +818,102 @@ def render_dashboard(state, cfg, eq, marks):
     rem_s = max(0, (next_4h - now_ms) // 1000)
     hh, mm, ss = rem_s // 3600, (rem_s % 3600) // 60, rem_s % 60
 
-    snap_rows = ""
+    coin_colors = {"BTCUSDT": "#f59e0b", "ETHUSDT": "#818cf8", "SOLUSDT": "#2dd4bf", "BNBUSDT": "#facc15"}
+    coin_cards = ""
+    quick_rows = ""
     for sym in cfg["symbols"]:
         sn = state["snapshots"].get(sym)
         if not sn:
             continue
+        short = sym.replace("USDT", "")
         is_bull = sn["ema_fast"] > sn["ema_slow"]
-        badge_cls = "bull" if is_bull else "bear"
-        status = "Đang giữ lệnh" if sym in state["open_positions"] else "Đang chờ giao cắt"
-        snap_rows += (
-            f"<tr>"
-            f"<td><b>{html.escape(sym)}</b></td>"
-            f"<td class='r'>${sn['mark_price']:,.2f}</td>"
-            f"<td class='r'>${sn['ema_fast']:,.2f}</td>"
-            f"<td class='r'>${sn['ema_slow']:,.2f}</td>"
-            f"<td class='r'><span class='badge {badge_cls}'>{sn['gap_pct']:+.2f}%</span></td>"
-            f"<td class='r'>{sn['atr_pct']:.2f}%</td>"
-            f"<td class='r'>-{sn['sl_est_pct']:.2f}% / +{sn['tp_est_pct']:.2f}%</td>"
-            f"<td class='r'>{sn['funding_rate_pct']:+.4f}%</td>"
-            f"<td>{status}</td>"
-            f"</tr>"
+        pill_cls = "pill-pos" if is_bull else "pill-neg"
+        trend_txt = "BULL" if is_bull else "BEAR"
+        status_txt = "Đang giữ lệnh" if sym in state["open_positions"] else "Chờ giao cắt"
+        status_dot = "dot-live" if sym in state["open_positions"] else "dot-idle"
+        cc = coin_colors.get(sym, "#38bdf8")
+        # Visual EMA gap bar centered at 50%, full scale ±5%
+        gap_clamped = max(-5.0, min(5.0, sn["gap_pct"]))
+        bar_w = abs(gap_clamped) / 5.0 * 50.0
+        bar_left = 50.0 if gap_clamped >= 0 else (50.0 - bar_w)
+        bar_col = "#34d399" if gap_clamped >= 0 else "#f87171"
+
+        quick_rows += (
+            f"<button class='qr-row' onclick=\"switchMain('market')\">"
+            f"<div class='qr-left'><span class='coin-dot' style='background:{cc}'>{short[0]}</span>"
+            f"<div><b>{short}</b><span class='qr-sub'>{trend_txt} · {status_txt}</span></div></div>"
+            f"<div class='qr-right'><b>${sn['mark_price']:,.2f}</b>"
+            f"<span class='pill-xs {pill_cls}'>{sn['gap_pct']:+.2f}%</span></div>"
+            f"</button>"
         )
 
-    pos_rows = ""
+        coin_cards += (
+            f"<div class='coin-card'>"
+            f"<div class='cc-head'>"
+            f"<div class='qr-left'><span class='coin-dot lg' style='background:{cc}'>{short[0]}</span>"
+            f"<div><div class='cc-sym'>{short}<span>/USDT</span></div>"
+            f"<div class='cc-stat'><i class='dot {status_dot}'></i>{status_txt}</div></div></div>"
+            f"<div class='cc-px'><b>${sn['mark_price']:,.2f}</b>"
+            f"<span class='pill {pill_cls}'>{trend_txt} {sn['gap_pct']:+.2f}%</span></div>"
+            f"</div>"
+            f"<div class='gap-wrap'>"
+            f"<div class='gap-track'><span class='gap-mid'></span>"
+            f"<span class='gap-fill' style='left:{bar_left:.1f}%;width:{bar_w:.1f}%;background:{bar_col}'></span></div>"
+            f"<div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh {sn['gap_pct']:+.2f}%</span><span>EMA20 &gt; EMA50</span></div>"
+            f"</div>"
+            f"<div class='cc-grid'>"
+            f"<div><span>EMA 20</span><b>${sn['ema_fast']:,.2f}</b></div>"
+            f"<div><span>EMA 50</span><b>${sn['ema_slow']:,.2f}</b></div>"
+            f"<div><span>ATR (14)</span><b>{sn['atr_pct']:.2f}%</b></div>"
+            f"<div><span>SL / TP dự kiến</span><b>-{sn['sl_est_pct']:.1f}% / +{sn['tp_est_pct']:.1f}%</b></div>"
+            f"<div><span>Funding 8h</span><b>{sn['funding_rate_pct']:+.4f}%</b></div>"
+            f"<div><span>Spread</span><b>{sn['spread_bps']:.2f} bps</b></div>"
+            f"</div></div>"
+        )
+
+    pos_cards = ""
     for sym, pos in state["open_positions"].items():
         mp = marks.get(sym, pos["entry_price"])
         upnl = pos["side"] * pos["qty"] * (mp - pos["entry_price"]) - pos["entry_fee"] - pos["funding_paid"]
         lbl = "LONG" if pos["side"] == 1 else "SHORT"
-        cls = "bull" if upnl >= 0 else "bear"
-        pos_rows += (
-            f"<tr><td>#{pos['trade_id']} {sym}</td><td><span class='badge {'bull' if pos['side']==1 else 'bear'}'>{lbl}</span></td>"
-            f"<td class='r'>${pos['entry_price']:,.2f}</td><td class='r'>${mp:,.2f}</td>"
-            f"<td class='r'>${pos['sl_price']:,.2f}</td><td class='r'>${pos['tp_price']:,.2f}</td>"
-            f"<td class='r'>${pos['notional_usd']:,.1f}</td>"
-            f"<td class='r'><span class='{cls}'>{upnl:+.2f}$</span></td></tr>"
+        pill_side = "pill-pos" if pos["side"] == 1 else "pill-neg"
+        pnl_c = "pos" if upnl >= 0 else "neg"
+        # SL -> TP progress gauge
+        span_px = pos["tp_price"] - pos["sl_price"]
+        if abs(span_px) > 1e-12:
+            pct_now = max(0.0, min(100.0, (mp - pos["sl_price"]) / span_px * 100.0))
+            pct_ent = max(0.0, min(100.0, (pos["entry_price"] - pos["sl_price"]) / span_px * 100.0))
+        else:
+            pct_now, pct_ent = 50.0, 50.0
+        pos_cards += (
+            f"<div class='mini-card'>"
+            f"<div class='mc-top'><div><b>#{pos['trade_id']} {sym.replace('USDT','')}</b> "
+            f"<span class='pill {pill_side}'>{lbl}</span></div>"
+            f"<b class='{pnl_c}'>{upnl:+.2f}$</b></div>"
+            f"<div class='gauge-wrap'>"
+            f"<div class='gauge-track'>"
+            f"<span class='gauge-ent' style='left:{pct_ent:.1f}%'></span>"
+            f"<span class='gauge-now' style='left:{pct_now:.1f}%'></span>"
+            f"</div>"
+            f"<div class='gap-lbl'><span class='neg'>SL ${pos['sl_price']:,.2f}</span>"
+            f"<span>Vào ${pos['entry_price']:,.2f}</span>"
+            f"<span class='pos'>TP ${pos['tp_price']:,.2f}</span></div>"
+            f"</div>"
+            f"<div class='mc-grid'>"
+            f"<div><span>Giá Mark</span><b>${mp:,.2f}</b></div>"
+            f"<div><span>Quy mô</span><b>${pos['notional_usd']:,.1f}</b></div>"
+            f"<div><span>Phí đã trừ</span><b>-${pos['entry_fee']:.2f}</b></div>"
+            f"<div><span>Funding ròng</span><b>{-pos['funding_paid']:+.2f}$</b></div>"
+            f"</div></div>"
         )
-    if not pos_rows:
-        pos_rows = "<tr><td colspan='8' style='text-align:center;color:#94a3b8;padding:18px'>Chưa có lệnh nào mở — đang chờ tín hiệu giao cắt EMA(20/50) khi đóng nến 4h tiếp theo.</td></tr>"
+    if not pos_cards:
+        pos_cards = "<div class='empty-box'>Chưa có lệnh nào mở — bot đang chờ giao cắt EMA(20/50) khi đóng nến 4h tiếp theo.</div>"
 
     hist_rows = ""
+    hist_cards = ""
     for rec in reversed(state["closed_trades"][-50:]):
-        cls = "bull" if rec["net_pnl_usd"] >= 0 else "bear"
+        cls = "pos" if rec["net_pnl_usd"] >= 0 else "neg"
+        pill = "pill-pos" if rec["net_pnl_usd"] >= 0 else "pill-neg"
         hist_rows += (
             f"<tr><td>#{rec['trade_id']} {rec['symbol']}</td><td>{rec['side_label']}</td>"
             f"<td>{fmt_local(rec['entry_ms'])}</td><td>{fmt_local(rec['exit_ms'])}</td>"
@@ -832,151 +921,430 @@ def render_dashboard(state, cfg, eq, marks):
             f"<td class='r'>${rec['notional_usd']:,.1f}</td><td class='r'>{rec['reason']}</td>"
             f"<td class='r {cls}'>{rec['net_pnl_usd']:+.2f}$ ({rec['r_mult']:+.2f}R)</td></tr>"
         )
+        hist_cards += (
+            f"<div class='mini-card'>"
+            f"<div class='mc-top'><b>#{rec['trade_id']} {rec['symbol'].replace('USDT','')} · {rec['side_label']}</b>"
+            f"<span class='pill {pill}'>{rec['net_pnl_usd']:+.2f}$ ({rec['r_mult']:+.2f}R)</span></div>"
+            f"<div class='mc-grid'>"
+            f"<div><span>Vào → Ra</span><b>${rec['entry_price']:,.2f} → ${rec['exit_price']:,.2f}</b></div>"
+            f"<div><span>Lý do</span><b>{rec['reason']}</b></div>"
+            f"<div><span>Giờ vào</span><b>{fmt_local(rec['entry_ms'])[5:16]}</b></div>"
+            f"<div><span>Giờ ra</span><b>{fmt_local(rec['exit_ms'])[5:16]}</b></div>"
+            f"</div></div>"
+        )
     if not hist_rows:
-        hist_rows = "<tr><td colspan='9' style='text-align:center;color:#94a3b8;padding:16px'>Chưa có lệnh nào đóng.</td></tr>"
+        hist_rows = "<tr><td colspan='9' class='empty-cell'>Chưa có lệnh nào đóng.</td></tr>"
+        hist_cards = "<div class='empty-box'>Chưa có lệnh nào đóng.</div>"
 
     svg = build_equity_svg(state["equity_history"], start_eq)
-    pnl_cls = "bull-txt" if pnl >= 0 else "bear-txt"
+    pnl_pill = "pill-pos" if pnl >= 0 else "pill-neg"
     cur_p = current_period_summary(state, eq, now_ms)
-    day_rows = build_pnl_rows_html(aggregate_pnl(state, "day", current_eq=eq, now_ms=now_ms)[:31])
-    mon_rows = build_pnl_rows_html(aggregate_pnl(state, "month", current_eq=eq, now_ms=now_ms))
-    yr_rows = build_pnl_rows_html(aggregate_pnl(state, "year", current_eq=eq, now_ms=now_ms))
-    d_cls = "bull-txt" if cur_p["day"]["mtm_pnl"] >= 0 else "bear-txt"
-    m_cls = "bull-txt" if cur_p["month"]["mtm_pnl"] >= 0 else "bear-txt"
-    y_cls = "bull-txt" if cur_p["year"]["mtm_pnl"] >= 0 else "bear-txt"
+    day_data = aggregate_pnl(state, "day", current_eq=eq, now_ms=now_ms)[:31]
+    mon_data = aggregate_pnl(state, "month", current_eq=eq, now_ms=now_ms)
+    yr_data = aggregate_pnl(state, "year", current_eq=eq, now_ms=now_ms)
+    d_cls = "pos" if cur_p["day"]["mtm_pnl"] >= 0 else "neg"
+    m_cls = "pos" if cur_p["month"]["mtm_pnl"] >= 0 else "neg"
+    y_cls = "pos" if cur_p["year"]["mtm_pnl"] >= 0 else "neg"
     tot_fund_disp = 0.0 if abs(state["total_funding_usd"]) < 1e-9 else -state["total_funding_usd"]
+    net_cost_disp = -state["total_fees_usd"] + tot_fund_disp
     src_label = state.get("data_source", "Binance Futures")
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true"
     refresh_sec = 60 if in_ci else int(cfg["poll_seconds"])
     update_note = (
-        "Cập nhật tự động ~10 phút/lần qua GitHub Actions · Trang tự tải lại mỗi 60 giây"
-        if in_ci else f"Tự tải lại mỗi {int(cfg['poll_seconds'])} giây"
+        "Tự động ~10 phút/lần qua GitHub Actions"
+        if in_ci else f"Cập nhật mỗi {int(cfg['poll_seconds'])} giây"
     )
+    badge_html = f"<span class='nav-badge'>{n_open}</span>" if n_open > 0 else ""
+
     doc = f"""<!doctype html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="{refresh_sec}">
-<title>Paper Bot 4h EMA(20/50) — Ví $4,000</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="EMA Bot">
+<meta name="theme-color" content="#0b1120">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<title>EMA 4h Paper Bot</title>
 <style>
-  body {{ font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px; }}
-  .wrap {{ max-width:1100px; margin:0 auto; }}
-  h1 {{ font-size:22px; margin:0 0 6px; }}
-  .sub {{ color:#94a3b8; font-size:13px; margin-bottom:20px; }}
-  .tag {{ background:#1e293b; border:1px solid #334155; color:#38bdf8; padding:3px 9px; border-radius:999px; font-size:12px; margin-left:8px; }}
-  .grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }}
-  .card {{ background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px 16px; }}
-  .k {{ color:#94a3b8; font-size:12px; margin-bottom:6px; }}
-  .v {{ font-size:22px; font-weight:700; }}
-  .panel {{ background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:16px; overflow-x:auto; }}
-  .panel h2 {{ font-size:15px; margin:0 0 12px; color:#cbd5e1; }}
+  :root {{
+    --bg: #0b1120;
+    --card: #131c31;
+    --card-2: #19243d;
+    --line: rgba(148,163,184,0.16);
+    --txt: #f1f5f9;
+    --muted: #94a3b8;
+    --pos: #34d399;
+    --neg: #f87171;
+    --acc: #38bdf8;
+    --nav-h: 64px;
+  }}
+  * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
+  html, body {{ margin:0; padding:0; background:var(--bg); color:var(--txt);
+    font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    min-height:100vh; overscroll-behavior-y:contain; }}
+  body {{ padding-bottom:calc(var(--nav-h) + max(14px, env(safe-area-inset-bottom)) + 16px); }}
+
+  .topbar {{
+    position:sticky; top:0; z-index:40;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:max(12px, env(safe-area-inset-top)) 16px 12px;
+    background:rgba(11,17,32,0.86); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    border-bottom:1px solid var(--line);
+  }}
+  .brand {{ display:flex; align-items:center; gap:10px; min-width:0; }}
+  .brand img {{ width:34px; height:34px; border-radius:9px; flex-shrink:0; }}
+  .brand-title {{ font-size:16px; font-weight:700; display:flex; align-items:center; gap:6px; }}
+  .brand-sub {{ font-size:11px; color:var(--muted); margin-top:1px; }}
+  .paper-tag {{ font-size:10px; font-weight:700; color:var(--acc); background:rgba(56,189,248,0.14);
+    border:1px solid rgba(56,189,248,0.3); padding:2px 6px; border-radius:999px; letter-spacing:0.3px; }}
+  .refresh-btn {{ background:var(--card-2); color:var(--txt); border:1px solid var(--line);
+    border-radius:10px; padding:7px 11px; font-size:12px; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; gap:5px; flex-shrink:0; }}
+  .refresh-btn:active {{ transform:scale(0.96); }}
+
+  .wrap {{ max-width:960px; margin:0 auto; padding:14px 14px 0; }}
+  .main-pane {{ display:none; }}
+  .main-pane.active {{ display:block; animation:fade .16s ease; }}
+  @keyframes fade {{ from {{ opacity:.4; transform:translateY(4px); }} to {{ opacity:1; transform:none; }} }}
+
+  .hero {{
+    background:radial-gradient(120% 100% at 95% 0%, rgba(52,211,153,0.16), transparent 55%),
+               radial-gradient(120% 100% at 0% 100%, rgba(56,189,248,0.12), transparent 50%),
+               var(--card);
+    border:1px solid var(--line); border-radius:20px; padding:18px; margin-bottom:12px;
+  }}
+  .hero-top {{ display:flex; justify-content:space-between; align-items:center; gap:8px; }}
+  .hero-lbl {{ font-size:12px; color:var(--muted); }}
+  .countdown {{ font-size:11px; font-weight:600; color:var(--acc); background:rgba(56,189,248,0.12);
+    padding:4px 9px; border-radius:999px; font-variant-numeric:tabular-nums; }}
+  .hero-eq {{ font-size:36px; font-weight:800; letter-spacing:-0.8px; margin:8px 0 10px; font-variant-numeric:tabular-nums; }}
+  .hero-sub {{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:12px; color:var(--muted); }}
+
+  .pill {{ display:inline-block; padding:3px 9px; border-radius:999px; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }}
+  .pill-xs {{ display:inline-block; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; }}
+  .pill-pos {{ background:rgba(52,211,153,0.16); color:var(--pos); }}
+  .pill-neg {{ background:rgba(248,113,113,0.16); color:var(--neg); }}
+  .pos {{ color:var(--pos); }}
+  .neg {{ color:var(--neg); }}
+
+  .period-strip {{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }}
+  .p-box {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:11px 10px; text-align:center; }}
+  .p-box span {{ display:block; font-size:11px; color:var(--muted); margin-bottom:4px; }}
+  .p-box b {{ display:block; font-size:14px; font-variant-numeric:tabular-nums; }}
+  .p-box small {{ display:block; font-size:11px; margin-top:2px; font-variant-numeric:tabular-nums; }}
+
+  .panel {{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px; }}
+  .panel h2 {{ font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase;
+    letter-spacing:0.5px; margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }}
+
+  .stats-grid {{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px; }}
+  @media (min-width:680px) {{ .stats-grid {{ grid-template-columns:repeat(4,1fr); }} }}
+  .stat {{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px; }}
+  .stat span {{ display:block; font-size:11px; color:var(--muted); margin-bottom:4px; }}
+  .stat b {{ font-size:16px; font-variant-numeric:tabular-nums; }}
+
+  .qr-row {{ width:100%; background:transparent; border:0; border-bottom:1px solid var(--line); color:var(--txt);
+    display:flex; justify-content:space-between; align-items:center; padding:11px 2px; cursor:pointer; text-align:left; }}
+  .qr-row:last-child {{ border-bottom:0; padding-bottom:2px; }}
+  .qr-left {{ display:flex; align-items:center; gap:10px; }}
+  .coin-dot {{ width:32px; height:32px; border-radius:50%; color:#0b1120; font-weight:800; font-size:14px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; }}
+  .coin-dot.lg {{ width:38px; height:38px; font-size:16px; }}
+  .qr-sub {{ display:block; font-size:11px; color:var(--muted); margin-top:2px; }}
+  .qr-right {{ text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px; font-variant-numeric:tabular-nums; }}
+
+  .coin-list {{ display:grid; grid-template-columns:1fr; gap:10px; }}
+  @media (min-width:720px) {{ .coin-list {{ grid-template-columns:repeat(2,1fr); }} }}
+  .coin-card {{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }}
+  .cc-head {{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }}
+  .cc-sym {{ font-size:16px; font-weight:800; }}
+  .cc-sym span {{ font-size:12px; font-weight:500; color:var(--muted); }}
+  .cc-stat {{ font-size:11px; color:var(--muted); display:flex; align-items:center; gap:5px; margin-top:2px; }}
+  .dot {{ width:7px; height:7px; border-radius:50%; display:inline-block; }}
+  .dot-live {{ background:var(--pos); box-shadow:0 0 8px var(--pos); }}
+  .dot-idle {{ background:#64748b; }}
+  .cc-px {{ text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }}
+  .cc-px b {{ font-size:17px; font-variant-numeric:tabular-nums; }}
+
+  .gap-wrap {{ margin-bottom:12px; }}
+  .gap-track, .gauge-track {{ position:relative; height:6px; background:#0f172a; border-radius:999px; overflow:hidden; }}
+  .gap-mid {{ position:absolute; left:50%; top:0; bottom:0; width:1.5px; background:#475569; z-index:2; }}
+  .gap-fill {{ position:absolute; top:0; bottom:0; border-radius:999px; }}
+  .gauge-ent {{ position:absolute; top:0; bottom:0; width:2px; background:#94a3b8; }}
+  .gauge-now {{ position:absolute; top:-2px; width:10px; height:10px; border-radius:50%; background:var(--acc); transform:translateX(-50%); box-shadow:0 0 6px var(--acc); }}
+  .gap-lbl {{ display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-top:5px; font-variant-numeric:tabular-nums; }}
+
+  .cc-grid, .mc-grid {{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; }}
+  .cc-grid div, .mc-grid div {{ background:var(--card-2); border-radius:10px; padding:8px 10px; }}
+  .cc-grid span, .mc-grid span {{ display:block; font-size:10px; color:var(--muted); margin-bottom:2px; }}
+  .cc-grid b, .mc-grid b {{ font-size:12.5px; font-variant-numeric:tabular-nums; }}
+
+  .seg {{ display:grid; grid-template-columns:repeat(3,1fr); background:#0f172a; padding:4px; border-radius:12px; border:1px solid var(--line); margin-bottom:12px; gap:4px; }}
+  .seg button {{ border:0; background:transparent; color:var(--muted); font-size:13px; font-weight:700; padding:8px; border-radius:8px; cursor:pointer; }}
+  .seg button.active {{ background:var(--card-2); color:var(--txt); box-shadow:0 1px 4px rgba(0,0,0,0.3); }}
+  .pnl-pane {{ display:none; }}
+  .pnl-pane.active {{ display:block; }}
+
+  .mini-card {{ background:var(--card-2); border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:10px; }}
+  .mini-card:last-child {{ margin-bottom:0; }}
+  .mc-top {{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; font-size:14px; }}
+  .gauge-wrap {{ margin-bottom:10px; }}
+
+  .tbl-wrap {{ overflow-x:auto; }}
   table {{ width:100%; border-collapse:collapse; font-size:13px; }}
-  th, td {{ padding:8px 10px; border-bottom:1px solid #334155; text-align:left; white-space:nowrap; }}
-  th {{ color:#94a3b8; font-weight:600; }}
+  th, td {{ padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap; font-variant-numeric:tabular-nums; }}
+  th {{ color:var(--muted); font-size:11px; font-weight:600; }}
   .r {{ text-align:right; }}
-  .badge {{ padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; }}
-  .bull {{ background:#14532d; color:#86efac; }}
-  .bear {{ background:#7f1d1d; color:#fca5a5; }}
-  .bull-txt {{ color:#4ade80; }}
-  .bear-txt {{ color:#f87171; }}
-  .tabs {{ display:flex; gap:8px; margin-bottom:12px; }}
-  .tab-btn {{ background:#0f172a; color:#94a3b8; border:1px solid #334155; border-radius:8px; padding:6px 14px; font-size:13px; cursor:pointer; font-weight:600; }}
-  .tab-btn.active {{ background:#0284c7; color:#f8fafc; border-color:#38bdf8; }}
-  .tab-pane {{ display:none; }}
-  .tab-pane.active {{ display:block; }}
+  .empty-cell {{ text-align:center; color:var(--muted); padding:18px; }}
+  .empty-box {{ text-align:center; color:var(--muted); padding:20px 12px; font-size:13px; line-height:1.5; }}
+
+  .desktop-only {{ display:none; }}
+  .mobile-only {{ display:block; }}
+  @media (min-width:720px) {{
+    .desktop-only {{ display:block; }}
+    .mobile-only {{ display:none; }}
+  }}
+
+  .install-tip {{ display:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28);
+    border-radius:14px; padding:11px 13px; margin-bottom:12px; font-size:12px; line-height:1.45; color:#e0f2fe;
+    align-items:center; justify-content:space-between; gap:10px; }}
+  .install-tip button {{ background:transparent; border:0; color:#7dd3fc; font-size:18px; cursor:pointer; padding:2px 6px; }}
+
+  .meta-foot {{ text-align:center; font-size:11px; color:#64748b; padding:6px 10px 14px; line-height:1.5; }}
+
+  .bottom-nav {{
+    position:fixed; left:0; right:0; bottom:0; z-index:50;
+    display:grid; grid-template-columns:repeat(4,1fr);
+    background:rgba(15,23,42,0.88); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border-top:1px solid var(--line);
+    padding:6px 6px max(8px, env(safe-area-inset-bottom));
+  }}
+  .nav-btn {{ position:relative; background:transparent; border:0; color:#64748b; font-size:10.5px; font-weight:600;
+    display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 2px; cursor:pointer; }}
+  .nav-btn svg {{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }}
+  .nav-btn.active {{ color:var(--acc); }}
+  .nav-badge {{ position:absolute; top:2px; right:26%; background:var(--pos); color:#0b1120;
+    font-size:9px; font-weight:800; padding:1px 5px; border-radius:999px; }}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Bot Giả Lập 4h EMA(20/50) ATR 4×/2× <span class="tag">PAPER ONLY — KHÔNG TIỀN THẬT</span></h1>
-  <div class="sub">
-    Cập nhật: {fmt_local(state['last_poll_ms'])} · Đóng nến 4h tiếp theo sau: <b>{hh:02d}:{mm:02d}:{ss:02d}</b>
-    · Rủi ro: <b>{cfg['risk_pct']*100:.1f}%/lệnh</b> (tối đa {cfg['max_lev_per_sym']:.1f}×/coin)
-    · Nguồn giá: <b>{html.escape(src_label)}</b> · Phí Taker giả định: {cfg['fee_side']*200:.2f}%/vòng · {update_note}
-  </div>
 
-  <div class="grid">
-    <div class="card"><div class="k">Tổng tài sản (Equity)</div><div class="v">${eq:,.2f}</div></div>
-    <div class="card"><div class="k">Lãi / Lỗ tổng</div><div class="v {pnl_cls}">{pnl:+,.2f}$ ({pnl_pct:+.2f}%)</div></div>
-    <div class="card"><div class="k">Tiền mặt (Cash)</div><div class="v">${state['cash']:,.2f}</div></div>
-    <div class="card"><div class="k">PnL lệnh đang mở</div><div class="v">{unreal:+,.2f}$</div></div>
-    <div class="card"><div class="k">Max Drawdown</div><div class="v">{state['max_dd_pct']:.2f}%</div></div>
-    <div class="card"><div class="k">Lệnh đã đóng / WR</div><div class="v">{n_closed} ({wr:.1f}%)</div></div>
-    <div class="card"><div class="k">Tổng phí Taker đã trừ</div><div class="v">-${state['total_fees_usd']:.2f}</div></div>
-    <div class="card"><div class="k">Tổng Funding ròng</div><div class="v">{tot_fund_disp:+.2f}$</div></div>
-    <div class="card"><div class="k">Hôm nay ({cur_p['day']['period']})</div><div class="v {d_cls}">{cur_p['day']['mtm_pnl']:+,.2f}$ ({cur_p['day']['mtm_pct']:+.2f}%)</div></div>
-    <div class="card"><div class="k">Tháng này ({cur_p['month']['period']})</div><div class="v {m_cls}">{cur_p['month']['mtm_pnl']:+,.2f}$ ({cur_p['month']['mtm_pct']:+.2f}%)</div></div>
-    <div class="card"><div class="k">Năm nay ({cur_p['year']['period']})</div><div class="v {y_cls}">{cur_p['year']['mtm_pnl']:+,.2f}$ ({cur_p['year']['mtm_pct']:+.2f}%)</div></div>
-  </div>
-
-  <div class="panel"><h2>Đường cong vốn (Equity Curve)</h2>{svg}</div>
-
-  <div class="panel">
-    <h2>Thống kê lãi / lỗ theo Ngày · Tháng · Năm</h2>
-    <div class="tabs">
-      <button class="tab-btn active" onclick="showTab('day', this)">Theo Ngày</button>
-      <button class="tab-btn" onclick="showTab('month', this)">Theo Tháng</button>
-      <button class="tab-btn" onclick="showTab('year', this)">Theo Năm</button>
-    </div>
-    <div id="pane-day" class="tab-pane active">
-      <table>
-        <thead><tr><th>Ngày</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
-        <tbody>{day_rows}</tbody>
-      </table>
-    </div>
-    <div id="pane-month" class="tab-pane">
-      <table>
-        <thead><tr><th>Tháng</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
-        <tbody>{mon_rows}</tbody>
-      </table>
-    </div>
-    <div id="pane-year" class="tab-pane">
-      <table>
-        <thead><tr><th>Năm</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
-        <tbody>{yr_rows}</tbody>
-      </table>
+<header class="topbar">
+  <div class="brand">
+    <img src="icons/icon-180.png" alt="EMA Bot">
+    <div>
+      <div class="brand-title">EMA 4h Bot <span class="paper-tag">PAPER</span></div>
+      <div class="brand-sub">{fmt_local(state['last_poll_ms'])[5:16]} · {html.escape(src_label)}</div>
     </div>
   </div>
+  <button class="refresh-btn" onclick="manualRefresh()" aria-label="Làm mới">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+    <span>Làm mới</span>
+  </button>
+</header>
 
-  <div class="panel">
-    <h2>Trạng thái 4 đồng coin (Nến 4h đã đóng)</h2>
-    <table>
-      <thead><tr><th>Coin</th><th class='r'>Giá Mark</th><th class='r'>EMA 20</th><th class='r'>EMA 50</th><th class='r'>Chênh EMA</th><th class='r'>ATR(14)</th><th class='r'>SL / TP dự kiến</th><th class='r'>Funding 8h</th><th>Trạng thái</th></tr></thead>
-      <tbody>{snap_rows}</tbody>
-    </table>
+<main class="wrap">
+  <div id="installTip" class="install-tip">
+    <span>📱 Cài như app iPhone: bấm <b>Chia sẻ</b> → <b>Thêm vào Màn hình chính</b> để mở toàn màn hình.</span>
+    <button onclick="dismissTip()" aria-label="Đóng">×</button>
   </div>
 
-  <div class="panel">
-    <h2>Lệnh giả lập đang mở</h2>
-    <table>
-      <thead><tr><th>ID / Coin</th><th>Chiều</th><th class='r'>Giá vào</th><th class='r'>Giá Mark</th><th class='r'>SL</th><th class='r'>TP</th><th class='r'>Quy mô</th><th class='r'>PnL tạm</th></tr></thead>
-      <tbody>{pos_rows}</tbody>
-    </table>
-  </div>
+  <!-- TAB 1: TỔNG QUAN -->
+  <section id="main-overview" class="main-pane active">
+    <div class="hero">
+      <div class="hero-top">
+        <span class="hero-lbl">Tổng tài sản giả lập (Ví chung)</span>
+        <span class="countdown" id="cd4h">4h: {hh:02d}:{mm:02d}:{ss:02d}</span>
+      </div>
+      <div class="hero-eq">${eq:,.2f}</div>
+      <div class="hero-sub">
+        <span class="pill {pnl_pill}">{pnl:+,.2f}$ ({pnl_pct:+.2f}%)</span>
+        <span>Gốc ${start_eq:,.0f} · Rủi ro {cfg['risk_pct']*100:.1f}%/lệnh</span>
+      </div>
+    </div>
 
-  <div class="panel">
-    <h2>Lịch sử lệnh đã đóng (50 lệnh gần nhất)</h2>
-    <table>
-      <thead><tr><th>ID / Coin</th><th>Chiều</th><th>Giờ vào</th><th>Giờ ra</th><th class='r'>Giá vào</th><th class='r'>Giá ra</th><th class='r'>Quy mô</th><th class='r'>Lý do</th><th class='r'>PnL ròng</th></tr></thead>
-      <tbody>{hist_rows}</tbody>
-    </table>
-  </div>
-</div>
+    <div class="period-strip">
+      <div class="p-box"><span>Hôm nay</span><b class="{d_cls}">{cur_p['day']['mtm_pnl']:+,.2f}$</b><small class="{d_cls}">{cur_p['day']['mtm_pct']:+.2f}%</small></div>
+      <div class="p-box"><span>Tháng này</span><b class="{m_cls}">{cur_p['month']['mtm_pnl']:+,.2f}$</b><small class="{m_cls}">{cur_p['month']['mtm_pct']:+.2f}%</small></div>
+      <div class="p-box"><span>Năm nay</span><b class="{y_cls}">{cur_p['year']['mtm_pnl']:+,.2f}$</b><small class="{y_cls}">{cur_p['year']['mtm_pct']:+.2f}%</small></div>
+    </div>
+
+    <div class="panel">
+      <h2><span>Đường cong vốn</span><span style="font-weight:500;text-transform:none">Max DD {state['max_dd_pct']:.2f}%</span></h2>
+      {svg}
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat"><span>Tiền mặt</span><b>${state['cash']:,.2f}</b></div>
+      <div class="stat"><span>PnL tạm mở</span><b>{unreal:+,.2f}$</b></div>
+      <div class="stat"><span>Lệnh đóng / WR</span><b>{n_closed} ({wr:.0f}%)</b></div>
+      <div class="stat"><span>Phí + Funding</span><b>{net_cost_disp:+.2f}$</b></div>
+    </div>
+
+    <div class="panel">
+      <h2><span>4 đồng coin theo dõi</span><span style="font-weight:500;text-transform:none">Bấm xem chi tiết ›</span></h2>
+      {quick_rows}
+    </div>
+
+    <div class="meta-foot">
+      100% giả lập — không API key, không đặt lệnh tiền thật.<br>
+      EMA({cfg['ema_fast']}/{cfg['ema_slow']}) · ATR({cfg['atr_period']}) {cfg['atr_tp_mult']}×TP / {cfg['atr_sl_mult']}×SL · Phí Taker {cfg['fee_side']*200:.2f}%/vòng · {update_note}.
+    </div>
+  </section>
+
+  <!-- TAB 2: THỊ TRƯỜNG -->
+  <section id="main-market" class="main-pane">
+    <div class="coin-list">{coin_cards}</div>
+    <div class="meta-foot">Nến 4h UTC đóng lúc 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 (giờ VN GMT+7).</div>
+  </section>
+
+  <!-- TAB 3: LÃI / LỖ -->
+  <section id="main-pnl" class="main-pane">
+    <div class="panel">
+      <h2>Lãi / Lỗ theo kỳ (GMT+7)</h2>
+      <div class="seg">
+        <button class="active" onclick="showPnl('day', this)">Ngày</button>
+        <button onclick="showPnl('month', this)">Tháng</button>
+        <button onclick="showPnl('year', this)">Năm</button>
+      </div>
+      <div id="pnl-day" class="pnl-pane active">
+        <div class="mobile-only">{build_pnl_cards_html(day_data)}</div>
+        <div class="desktop-only tbl-wrap"><table>
+          <thead><tr><th>Ngày</th><th class='r'>Đầu kỳ</th><th class='r'>Cuối kỳ</th><th class='r'>MTM ($ / %)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding</th></tr></thead>
+          <tbody>{build_pnl_rows_html(day_data)}</tbody>
+        </table></div>
+      </div>
+      <div id="pnl-month" class="pnl-pane">
+        <div class="mobile-only">{build_pnl_cards_html(mon_data)}</div>
+        <div class="desktop-only tbl-wrap"><table>
+          <thead><tr><th>Tháng</th><th class='r'>Đầu kỳ</th><th class='r'>Cuối kỳ</th><th class='r'>MTM ($ / %)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding</th></tr></thead>
+          <tbody>{build_pnl_rows_html(mon_data)}</tbody>
+        </table></div>
+      </div>
+      <div id="pnl-year" class="pnl-pane">
+        <div class="mobile-only">{build_pnl_cards_html(yr_data)}</div>
+        <div class="desktop-only tbl-wrap"><table>
+          <thead><tr><th>Năm</th><th class='r'>Đầu kỳ</th><th class='r'>Cuối kỳ</th><th class='r'>MTM ($ / %)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding</th></tr></thead>
+          <tbody>{build_pnl_rows_html(yr_data)}</tbody>
+        </table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: LỆNH -->
+  <section id="main-trades" class="main-pane">
+    <div class="panel">
+      <h2>Lệnh đang mở ({n_open})</h2>
+      {pos_cards}
+    </div>
+    <div class="panel">
+      <h2>Lịch sử đã đóng ({n_closed})</h2>
+      <div class="mobile-only">{hist_cards}</div>
+      <div class="desktop-only tbl-wrap"><table>
+        <thead><tr><th>ID / Coin</th><th>Chiều</th><th>Giờ vào</th><th>Giờ ra</th><th class='r'>Giá vào</th><th class='r'>Giá ra</th><th class='r'>Quy mô</th><th class='r'>Lý do</th><th class='r'>PnL ròng</th></tr></thead>
+        <tbody>{hist_rows}</tbody>
+      </table></div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Điều hướng">
+  <button class="nav-btn active" data-tab="overview" onclick="switchMain('overview')">
+    <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+    <span>Tổng quan</span>
+  </button>
+  <button class="nav-btn" data-tab="market" onclick="switchMain('market')">
+    <svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>
+    <span>Thị trường</span>
+  </button>
+  <button class="nav-btn" data-tab="pnl" onclick="switchMain('pnl')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="17" y="4" width="4" height="16" rx="1"/></svg>
+    <span>Lãi / Lỗ</span>
+  </button>
+  <button class="nav-btn" data-tab="trades" onclick="switchMain('trades')">
+    {badge_html}
+    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    <span>Lệnh</span>
+  </button>
+</nav>
+
 <script>
-function showTab(name, btn) {{
-  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('pane-' + name).classList.add('active');
-  if (btn) btn.classList.add('active');
-  try {{ localStorage.setItem('paper_pnl_tab', name); }} catch (e) {{}}
+const PAGE_LOADED_AT = Date.now();
+const REFRESH_MS = {refresh_sec * 1000};
+
+function switchMain(name) {{
+  document.querySelectorAll('.main-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  const target = document.getElementById('main-' + name);
+  if (target) target.classList.add('active');
+  try {{ localStorage.setItem('ema_main_tab', name); }} catch (e) {{}}
+  window.scrollTo({{ top: 0, behavior: 'auto' }});
 }}
-try {{
-  const saved = localStorage.getItem('paper_pnl_tab');
-  if (saved && document.getElementById('pane-' + saved)) {{
-    const idx = {{day:0, month:1, year:2}}[saved];
-    showTab(saved, document.querySelectorAll('.tab-btn')[idx]);
+
+function showPnl(kind, btn) {{
+  document.querySelectorAll('.pnl-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.seg button').forEach(b => b.classList.remove('active'));
+  document.getElementById('pnl-' + kind).classList.add('active');
+  if (btn) btn.classList.add('active');
+  try {{ localStorage.setItem('ema_pnl_tab', kind); }} catch (e) {{}}
+}}
+
+function manualRefresh() {{
+  const u = new URL(window.location.href);
+  u.searchParams.set('t', String(Date.now()));
+  window.location.replace(u.toString());
+}}
+
+function dismissTip() {{
+  const el = document.getElementById('installTip');
+  if (el) el.style.display = 'none';
+  try {{ localStorage.setItem('ema_hide_tip', '1'); }} catch (e) {{}}
+}}
+
+function updateCountdown() {{
+  const barMs = 4 * 3600 * 1000;
+  const now = Date.now();
+  const next = (Math.floor(now / barMs) + 1) * barMs;
+  const rem = Math.max(0, Math.floor((next - now) / 1000));
+  const h = String(Math.floor(rem / 3600)).padStart(2, '0');
+  const m = String(Math.floor((rem % 3600) / 60)).padStart(2, '0');
+  const s = String(rem % 60).padStart(2, '0');
+  const el = document.getElementById('cd4h');
+  if (el) el.textContent = '4h: ' + h + ':' + m + ':' + s;
+}}
+
+(function init() {{
+  try {{
+    const mt = localStorage.getItem('ema_main_tab');
+    if (mt && document.getElementById('main-' + mt)) switchMain(mt);
+    const pt = localStorage.getItem('ema_pnl_tab');
+    if (pt && document.getElementById('pnl-' + pt)) {{
+      const idx = {{day:0, month:1, year:2}}[pt];
+      showPnl(pt, document.querySelectorAll('.seg button')[idx]);
+    }}
+    const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    if (!standalone && localStorage.getItem('ema_hide_tip') !== '1') {{
+      const tip = document.getElementById('installTip');
+      if (tip) tip.style.display = 'flex';
+    }}
+  }} catch (e) {{}}
+
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+  setInterval(() => {{ if (document.visibilityState === 'visible') manualRefresh(); }}, REFRESH_MS);
+  document.addEventListener('visibilitychange', () => {{
+    if (document.visibilityState === 'visible' && Date.now() - PAGE_LOADED_AT > REFRESH_MS) manualRefresh();
+  }});
+
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {{
+    navigator.serviceWorker.register('./sw.js').catch(() => {{}});
   }}
-}} catch (e) {{}}
+}})();
 </script>
 </body>
 </html>"""

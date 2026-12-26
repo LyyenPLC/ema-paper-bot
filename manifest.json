@@ -1,0 +1,26 @@
+{
+  "name": "EMA 4h Paper Bot",
+  "short_name": "EMA Bot",
+  "description": "Theo dõi bot giả lập 4h EMA(20/50) ATR 4×/2× — ví $4.000 (chỉ giả lập, không tiền thật).",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
