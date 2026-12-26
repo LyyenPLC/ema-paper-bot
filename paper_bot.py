@@ -917,7 +917,7 @@ def render_dashboard(state, cfg, eq, marks):
             f"<button class='qr-row' onclick=\"selectChartCoin('{sym}', false); switchMain('market')\">"
             f"<div class='qr-left'><span class='coin-dot' style='background:{cc}'>{short[0]}</span>"
             f"<div><b>{short}</b><span class='qr-sub'>{trend_txt} · {status_txt}</span></div></div>"
-            f"<div class='qr-right'><b>${sn['mark_price']:,.2f}</b>"
+            f"<div class='qr-right'><b data-live-px='{sym}'>${sn['mark_price']:,.2f}</b>"
             f"<span class='pill-xs {pill_cls}'>{sn['gap_pct']:+.2f}%</span></div>"
             f"</button>"
         )
@@ -928,7 +928,7 @@ def render_dashboard(state, cfg, eq, marks):
             f"<div class='qr-left'><span class='coin-dot lg' style='background:{cc}'>{short[0]}</span>"
             f"<div><div class='cc-sym'>{short}<span>/USDT</span></div>"
             f"<div class='cc-stat'><i class='dot {status_dot}'></i>{status_txt}</div></div></div>"
-            f"<div class='cc-px'><b>${sn['mark_price']:,.2f}</b>"
+            f"<div class='cc-px'><b data-live-px='{sym}'>${sn['mark_price']:,.2f}</b>"
             f"<span class='pill {pill_cls}'>{trend_txt} {sn['gap_pct']:+.2f}%</span></div>"
             f"</div>"
             f"<div class='gap-wrap'>"
@@ -964,18 +964,18 @@ def render_dashboard(state, cfg, eq, marks):
             f"<div class='mini-card'>"
             f"<div class='mc-top'><div><b>#{pos['trade_id']} {sym.replace('USDT','')}</b> "
             f"<span class='pill {pill_side}'>{lbl}</span></div>"
-            f"<b class='{pnl_c}'>{upnl:+.2f}$</b></div>"
+            f"<b class='{pnl_c}' data-pos-upnl='{sym}'>{upnl:+.2f}$</b></div>"
             f"<div class='gauge-wrap'>"
             f"<div class='gauge-track'>"
             f"<span class='gauge-ent' style='left:{pct_ent:.1f}%'></span>"
-            f"<span class='gauge-now' style='left:{pct_now:.1f}%'></span>"
+            f"<span class='gauge-now' data-pos-gauge='{sym}' style='left:{pct_now:.1f}%'></span>"
             f"</div>"
             f"<div class='gap-lbl'><span class='neg'>SL ${pos['sl_price']:,.2f}</span>"
             f"<span>Vào ${pos['entry_price']:,.2f}</span>"
             f"<span class='pos'>TP ${pos['tp_price']:,.2f}</span></div>"
             f"</div>"
             f"<div class='mc-grid'>"
-            f"<div><span>Giá Mark</span><b>${mp:,.2f}</b></div>"
+            f"<div><span>Giá Mark</span><b data-pos-px='{sym}'>${mp:,.2f}</b></div>"
             f"<div><span>Quy mô</span><b>${pos['notional_usd']:,.1f}</b></div>"
             f"<div><span>Phí đã trừ</span><b>-${pos['entry_fee']:.2f}</b></div>"
             f"<div><span>Funding ròng</span><b>{-pos['funding_paid']:+.2f}$</b></div>"
@@ -1033,11 +1033,23 @@ def render_dashboard(state, cfg, eq, marks):
     open_pos_js = json.dumps({
         s: {
             "side": p["side"],
+            "qty": p["qty"],
             "entry": p["entry_price"],
+            "entry_fee": p["entry_fee"],
+            "funding_paid": p["funding_paid"],
             "sl": p["sl_price"],
             "tp": p["tp_price"],
         }
         for s, p in state["open_positions"].items()
+    })
+    bot_meta_js = json.dumps({
+        "last_poll_ms": state["last_poll_ms"],
+        "cash": state["cash"],
+        "start_equity": state["start_equity"],
+        "symbols": cfg["symbols"],
+        "day_open": cur_p["day"]["open_eq"],
+        "month_open": cur_p["month"]["open_eq"],
+        "year_open": cur_p["year"]["open_eq"],
     })
 
     doc = f"""<!doctype html>
@@ -1090,6 +1102,9 @@ def render_dashboard(state, cfg, eq, marks):
     border-radius:10px; padding:7px 11px; font-size:12px; font-weight:600; cursor:pointer;
     display:flex; align-items:center; gap:5px; flex-shrink:0; }}
   .refresh-btn:active {{ transform:scale(0.96); }}
+  .refresh-btn.loading svg {{ animation:spin .7s linear infinite; }}
+  @keyframes spin {{ from {{ transform:rotate(0deg); }} to {{ transform:rotate(360deg); }} }}
+  .live-dot {{ display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--pos); margin-right:5px; vertical-align:middle; box-shadow:0 0 6px var(--pos); }}
 
   .wrap {{ max-width:960px; margin:0 auto; padding:14px 14px 0; }}
   .main-pane {{ display:none; }}
@@ -1244,12 +1259,12 @@ def render_dashboard(state, cfg, eq, marks):
     <img src="icons/icon-180.png" alt="EMA Bot">
     <div>
       <div class="brand-title">EMA 4h Bot <span class="paper-tag">PAPER</span></div>
-      <div class="brand-sub">{fmt_local(state['last_poll_ms'])[5:16]} · {html.escape(src_label)}</div>
+      <div class="brand-sub" id="topSub">{fmt_local(state['last_poll_ms'])[5:16]} · {html.escape(src_label)}</div>
     </div>
   </div>
-  <button class="refresh-btn" onclick="manualRefresh()" aria-label="Làm mới">
+  <button class="refresh-btn" id="refreshBtn" onclick="manualRefresh()" aria-label="Làm mới giá live">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-    <span>Làm mới</span>
+    <span id="refreshLbl">Giá live</span>
   </button>
 </header>
 
@@ -1266,17 +1281,17 @@ def render_dashboard(state, cfg, eq, marks):
         <span class="hero-lbl">Tổng tài sản giả lập (Ví chung)</span>
         <span class="countdown" id="cd4h">4h: {hh:02d}:{mm:02d}:{ss:02d}</span>
       </div>
-      <div class="hero-eq">${eq:,.2f}</div>
+      <div class="hero-eq" id="heroEq">${eq:,.2f}</div>
       <div class="hero-sub">
-        <span class="pill {pnl_pill}">{pnl:+,.2f}$ ({pnl_pct:+.2f}%)</span>
+        <span class="pill {pnl_pill}" id="heroPnlPill">{pnl:+,.2f}$ ({pnl_pct:+.2f}%)</span>
         <span>Gốc ${start_eq:,.0f} · Rủi ro {cfg['risk_pct']*100:.1f}%/lệnh</span>
       </div>
     </div>
 
     <div class="period-strip">
-      <div class="p-box"><span>Hôm nay</span><b class="{d_cls}">{cur_p['day']['mtm_pnl']:+,.2f}$</b><small class="{d_cls}">{cur_p['day']['mtm_pct']:+.2f}%</small></div>
-      <div class="p-box"><span>Tháng này</span><b class="{m_cls}">{cur_p['month']['mtm_pnl']:+,.2f}$</b><small class="{m_cls}">{cur_p['month']['mtm_pct']:+.2f}%</small></div>
-      <div class="p-box"><span>Năm nay</span><b class="{y_cls}">{cur_p['year']['mtm_pnl']:+,.2f}$</b><small class="{y_cls}">{cur_p['year']['mtm_pct']:+.2f}%</small></div>
+      <div class="p-box"><span>Hôm nay</span><b class="{d_cls}" id="pDayUsd">{cur_p['day']['mtm_pnl']:+,.2f}$</b><small class="{d_cls}" id="pDayPct">{cur_p['day']['mtm_pct']:+.2f}%</small></div>
+      <div class="p-box"><span>Tháng này</span><b class="{m_cls}" id="pMonUsd">{cur_p['month']['mtm_pnl']:+,.2f}$</b><small class="{m_cls}" id="pMonPct">{cur_p['month']['mtm_pct']:+.2f}%</small></div>
+      <div class="p-box"><span>Năm nay</span><b class="{y_cls}" id="pYrUsd">{cur_p['year']['mtm_pnl']:+,.2f}$</b><small class="{y_cls}" id="pYrPct">{cur_p['year']['mtm_pct']:+.2f}%</small></div>
     </div>
 
     <div class="panel">
@@ -1286,7 +1301,7 @@ def render_dashboard(state, cfg, eq, marks):
 
     <div class="stats-grid">
       <div class="stat"><span>Tiền mặt</span><b>${state['cash']:,.2f}</b></div>
-      <div class="stat"><span>PnL tạm mở</span><b>{unreal:+,.2f}$</b></div>
+      <div class="stat"><span>PnL tạm mở</span><b id="statUnreal">{unreal:+,.2f}$</b></div>
       <div class="stat"><span>Lệnh đóng / WR</span><b>{n_closed} ({wr:.0f}%)</b></div>
       <div class="stat"><span>Phí + Funding</span><b>{net_cost_disp:+.2f}$</b></div>
     </div>
@@ -1410,6 +1425,9 @@ def render_dashboard(state, cfg, eq, marks):
 const PAGE_LOADED_AT = Date.now();
 const REFRESH_MS = {refresh_sec * 1000};
 const OPEN_POS = {open_pos_js};
+const BOT_META = {bot_meta_js};
+const livePrices = {{}};
+let liveBusy = false;
 
 let chartState = {{
   sym: 'BTCUSDT',
@@ -1747,10 +1765,143 @@ function showPnl(kind, btn) {{
   try {{ localStorage.setItem('ema_pnl_tab', kind); }} catch (e) {{}}
 }}
 
+function fmtSignedUsd(v) {{
+  return (v >= 0 ? '+' : '-') + Math.abs(v).toLocaleString('en-US', {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}) + '$';
+}}
+
+function fmtSignedPct(v) {{
+  return (v >= 0 ? '+' : '') + v.toFixed(2) + '%';
+}}
+
+function applyLivePricesToUI(tsMs) {{
+  const syms = BOT_META.symbols || [];
+  syms.forEach(sym => {{
+    const px = livePrices[sym];
+    if (px == null) return;
+    document.querySelectorAll('[data-live-px="' + sym + '"]').forEach(el => {{
+      el.textContent = '$' + fmtPx(px, sym);
+    }});
+  }});
+
+  let unreal = 0;
+  Object.keys(OPEN_POS).forEach(sym => {{
+    const p = OPEN_POS[sym];
+    const px = livePrices[sym] != null ? livePrices[sym] : p.entry;
+    const g = p.side * p.qty * (px - p.entry);
+    unreal += g;
+    const upnlNet = g - p.entry_fee - p.funding_paid;
+    document.querySelectorAll('[data-pos-px="' + sym + '"]').forEach(el => {{ el.textContent = '$' + fmtPx(px, sym); }});
+    document.querySelectorAll('[data-pos-upnl="' + sym + '"]').forEach(el => {{
+      el.textContent = fmtSignedUsd(upnlNet);
+      el.className = upnlNet >= 0 ? 'pos' : 'neg';
+    }});
+    const sp = p.tp - p.sl;
+    if (Math.abs(sp) > 1e-12) {{
+      const pct = Math.max(0, Math.min(100, (px - p.sl) / sp * 100));
+      document.querySelectorAll('[data-pos-gauge="' + sym + '"]').forEach(el => {{ el.style.left = pct.toFixed(1) + '%'; }});
+    }}
+  }});
+
+  const eq = BOT_META.cash + unreal;
+  const pnl = eq - BOT_META.start_equity;
+  const pnlPct = BOT_META.start_equity > 0 ? pnl / BOT_META.start_equity * 100 : 0;
+  const eqEl = document.getElementById('heroEq');
+  if (eqEl) eqEl.textContent = '$' + eq.toLocaleString('en-US', {{ minimumFractionDigits: 2, maximumFractionDigits: 2 }});
+  const pill = document.getElementById('heroPnlPill');
+  if (pill) {{
+    pill.textContent = fmtSignedUsd(pnl) + ' (' + fmtSignedPct(pnlPct) + ')';
+    pill.className = 'pill ' + (pnl >= 0 ? 'pill-pos' : 'pill-neg');
+  }}
+  const uEl = document.getElementById('statUnreal');
+  if (uEl) uEl.textContent = fmtSignedUsd(unreal);
+
+  const updPeriod = (uId, pId, openEq) => {{
+    const d = eq - openEq;
+    const dp = openEq > 0 ? d / openEq * 100 : 0;
+    const ue = document.getElementById(uId);
+    const pe = document.getElementById(pId);
+    if (ue) {{ ue.textContent = fmtSignedUsd(d); ue.className = d >= 0 ? 'pos' : 'neg'; }}
+    if (pe) {{ pe.textContent = fmtSignedPct(dp); pe.className = d >= 0 ? 'pos' : 'neg'; }}
+  }};
+  updPeriod('pDayUsd', 'pDayPct', BOT_META.day_open);
+  updPeriod('pMonUsd', 'pMonPct', BOT_META.month_open);
+  updPeriod('pYrUsd', 'pYrPct', BOT_META.year_open);
+
+  const vn = new Date(tsMs + 7 * 3600 * 1000);
+  const tStr = String(vn.getUTCHours()).padStart(2,'0') + ':' + String(vn.getUTCMinutes()).padStart(2,'0') + ':' + String(vn.getUTCSeconds()).padStart(2,'0');
+  const sub = document.getElementById('topSub');
+  if (sub) sub.innerHTML = '<i class="live-dot"></i>LIVE ' + tStr + ' · OKX';
+}}
+
+async function refreshLivePrices(manual) {{
+  if (liveBusy) return;
+  liveBusy = true;
+  const btn = document.getElementById('refreshBtn');
+  const lbl = document.getElementById('refreshLbl');
+  if (btn) btn.classList.add('loading');
+  if (manual && lbl) lbl.textContent = 'Đang lấy...';
+  try {{
+    const syms = BOT_META.symbols || [];
+    const okxCalls = syms.map(async sym => {{
+      const inst = sym.replace('USDT', '') + '-USDT-SWAP';
+      const r = await fetch('https://www.okx.com/api/v5/market/ticker?instId=' + inst, {{ cache: 'no-store' }});
+      if (!r.ok) throw new Error('OKX ' + r.status);
+      const j = await r.json();
+      const row = j && j.data && j.data[0];
+      if (row) livePrices[sym] = parseFloat(row.last);
+    }});
+
+    // Check if GitHub Actions pushed newer official state.json
+    const stateCheck = fetch('state.json?t=' + Date.now(), {{ cache: 'no-store' }})
+      .then(r => r.ok ? r.json() : null)
+      .catch(() => null);
+
+    // Also pull latest 3 candles for the active chart if market tab is loaded
+    let candleCall = Promise.resolve();
+    if (chartCache[chartState.sym]) {{
+      const tfMap = {{ '4h': '4H', '1D': '1Dutc', '1M': '1Mutc' }};
+      const inst = chartState.sym.replace('USDT', '') + '-USDT-SWAP';
+      const bar = tfMap[chartState.tf] || '4H';
+      const dec = chartState.sym === 'BTCUSDT' ? 1 : (chartState.sym === 'SOLUSDT' ? 3 : 2);
+      candleCall = fetch('https://www.okx.com/api/v5/market/candles?instId=' + inst + '&bar=' + bar + '&limit=3', {{ cache: 'no-store' }})
+        .then(r => r.ok ? r.json() : null)
+        .then(j => {{
+          if (!j || !j.data || !chartCache[chartState.sym]) return;
+          const map = {{}};
+          (chartCache[chartState.sym].bars[chartState.tf] || []).forEach(b => map[b[0]] = b);
+          j.data.forEach(k => {{
+            const ts = Math.floor(parseInt(k[0], 10) / 1000);
+            map[ts] = [ts, +parseFloat(k[1]).toFixed(dec), +parseFloat(k[2]).toFixed(dec), +parseFloat(k[3]).toFixed(dec), +parseFloat(k[4]).toFixed(dec), Math.round(parseFloat(k[7]))];
+          }});
+          chartCache[chartState.sym].bars[chartState.tf] = Object.keys(map).map(Number).sort((a,b) => a-b).map(t => map[t]);
+          if (document.getElementById('main-market').classList.contains('active')) drawActiveChart();
+        }})
+        .catch(() => {{}});
+    }}
+
+    const results = await Promise.all([...okxCalls, candleCall, stateCheck]);
+    const latestState = results[results.length - 1];
+    if (latestState && latestState.last_poll_ms && latestState.last_poll_ms > BOT_META.last_poll_ms) {{
+      const u = new URL(window.location.href);
+      u.searchParams.set('t', String(Date.now()));
+      window.location.replace(u.toString());
+      return;
+    }}
+    applyLivePricesToUI(Date.now());
+    if (manual && lbl) lbl.textContent = 'Đã cập nhật';
+    setTimeout(() => {{ if (lbl) lbl.textContent = 'Giá live'; }}, 1200);
+  }} catch (e) {{
+    const sub = document.getElementById('topSub');
+    if (sub && manual) sub.textContent = 'Lỗi kết nối live — thử lại sau';
+    if (lbl) lbl.textContent = 'Giá live';
+  }} finally {{
+    if (btn) btn.classList.remove('loading');
+    liveBusy = false;
+  }}
+}}
+
 function manualRefresh() {{
-  const u = new URL(window.location.href);
-  u.searchParams.set('t', String(Date.now()));
-  window.location.replace(u.toString());
+  refreshLivePrices(true);
 }}
 
 function dismissTip() {{
@@ -1807,9 +1958,10 @@ function updateCountdown() {{
 
   updateCountdown();
   setInterval(updateCountdown, 1000);
-  setInterval(() => {{ if (document.visibilityState === 'visible') manualRefresh(); }}, REFRESH_MS);
+  refreshLivePrices(false);
+  setInterval(() => {{ if (document.visibilityState === 'visible') refreshLivePrices(false); }}, REFRESH_MS);
   document.addEventListener('visibilitychange', () => {{
-    if (document.visibilityState === 'visible' && Date.now() - PAGE_LOADED_AT > REFRESH_MS) manualRefresh();
+    if (document.visibilityState === 'visible') refreshLivePrices(false);
   }});
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {{

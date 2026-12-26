@@ -1,4 +1,4 @@
-const CACHE_NAME = "ema-paper-bot-v2";
+const CACHE_NAME = "ema-paper-bot-v3";
 const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-180.png", "./icons/icon-192.png", "./assets/lightweight-charts.standalone.production.js"];
 
 self.addEventListener("install", (event) => {
@@ -19,10 +19,13 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  // Never intercept cross-origin live exchange API calls
+  if (url.origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then((resp) => {
-        if (resp && resp.ok) {
+        if (resp && resp.ok && !url.searchParams.has("t")) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
         }
