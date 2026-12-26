@@ -17,6 +17,13 @@ STATE_PATH = os.path.join(BASE_DIR, "state.json")
 TRADES_CSV = os.path.join(BASE_DIR, "trades.csv")
 EVENTS_LOG = os.path.join(BASE_DIR, "events.log")
 DASHBOARD_HTML = os.path.join(BASE_DIR, "index.html")
+CHARTS_DIR = os.path.join(BASE_DIR, "charts")
+CHART_DECIMALS = {"BTCUSDT": 1, "ETHUSDT": 2, "SOLUSDT": 3, "BNBUSDT": 2}
+CHART_TFS = [
+    ("4h", "4H", "4h", 1000),
+    ("1D", "1Dutc", "1d", 730),
+    ("1M", "1Mutc", "1M", 120),
+]
 
 BINANCE_FAPI = "https://fapi.binance.com"
 OKX_API = "https://www.okx.com"
@@ -562,6 +569,73 @@ def check_exit_catchup_and_live(state, cfg, marks, bids, asks):
         close_position(state, cfg, sym, exit_px, exit_ms, reason, marks)
 
 
+def fetch_recent_chart_bars(symbol, okx_bar, bin_bar, limit=12):
+    dec = CHART_DECIMALS.get(symbol, 2)
+    if ACTIVE_EXCHANGE == "okx":
+        d = api_get_json(f"{OKX_API}/api/v5/market/candles?instId={okx_inst(symbol)}&bar={okx_bar}&limit={limit}")
+        out = []
+        for k in d.get("data", []):
+            out.append([
+                int(k[0]) // 1000,
+                round(float(k[1]), dec),
+                round(float(k[2]), dec),
+                round(float(k[3]), dec),
+                round(float(k[4]), dec),
+                round(float(k[7]), 0),
+            ])
+        out.sort(key=lambda x: x[0])
+        return out
+    raw = api_get_json(f"/fapi/v1/klines?symbol={symbol}&interval={bin_bar}&limit={limit}")
+    return [
+        [
+            int(k[0]) // 1000,
+            round(float(k[1]), dec),
+            round(float(k[2]), dec),
+            round(float(k[3]), dec),
+            round(float(k[4]), dec),
+            round(float(k[7]), 0),
+        ]
+        for k in raw
+    ]
+
+
+def update_charts(cfg, now_ms):
+    """Incrementally merge latest forming + recent closed candles into charts/{SYM}.json."""
+    os.makedirs(CHARTS_DIR, exist_ok=True)
+    for sym in cfg["symbols"]:
+        fp = os.path.join(CHARTS_DIR, f"{sym}.json")
+        if os.path.exists(fp):
+            try:
+                with open(fp, "r", encoding="utf-8") as f:
+                    payload = json.load(f)
+            except Exception:
+                payload = {"symbol": sym, "bars": {}}
+        else:
+            payload = {"symbol": sym, "bars": {}}
+
+        bars_map = payload.setdefault("bars", {})
+        for tf_key, okx_bar, bin_bar, max_keep in CHART_TFS:
+            existing = {b[0]: b for b in bars_map.get(tf_key, [])}
+            lim = 12 if len(existing) >= 50 else min(max_keep, 100)
+            try:
+                recent = fetch_recent_chart_bars(sym, okx_bar, bin_bar, limit=lim)
+            except Exception as e:
+                log_event(f"WARN  chart update {sym} {tf_key}: {e}")
+                continue
+            for row in recent:
+                existing[row[0]] = row
+            merged = [existing[t] for t in sorted(existing.keys())[-max_keep:]]
+            bars_map[tf_key] = merged
+
+        payload["symbol"] = sym
+        payload["source"] = "OKX USDT-SWAP" if ACTIVE_EXCHANGE == "okx" else "Binance Futures"
+        payload["updated_ms"] = now_ms
+        tmp = fp + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, separators=(",", ":"))
+        os.replace(tmp, fp)
+
+
 def run_cycle(state, cfg):
     detect_exchange()
     now_ms = utc_now_ms()
@@ -713,6 +787,7 @@ def run_cycle(state, cfg):
     state["snapshots"] = snapshots
     ensure_daily_snapshots(state, now_ms, eq)
     save_state(state)
+    update_charts(cfg, now_ms)
     render_dashboard(state, cfg, eq, marks)
     return eq
 
@@ -839,7 +914,7 @@ def render_dashboard(state, cfg, eq, marks):
         bar_col = "#34d399" if gap_clamped >= 0 else "#f87171"
 
         quick_rows += (
-            f"<button class='qr-row' onclick=\"switchMain('market')\">"
+            f"<button class='qr-row' onclick=\"selectChartCoin('{sym}', false); switchMain('market')\">"
             f"<div class='qr-left'><span class='coin-dot' style='background:{cc}'>{short[0]}</span>"
             f"<div><b>{short}</b><span class='qr-sub'>{trend_txt} · {status_txt}</span></div></div>"
             f"<div class='qr-right'><b>${sn['mark_price']:,.2f}</b>"
@@ -848,7 +923,7 @@ def render_dashboard(state, cfg, eq, marks):
         )
 
         coin_cards += (
-            f"<div class='coin-card'>"
+            f"<div class='coin-card' style='cursor:pointer' onclick=\"selectChartCoin('{sym}', true)\">"
             f"<div class='cc-head'>"
             f"<div class='qr-left'><span class='coin-dot lg' style='background:{cc}'>{short[0]}</span>"
             f"<div><div class='cc-sym'>{short}<span>/USDT</span></div>"
@@ -955,6 +1030,15 @@ def render_dashboard(state, cfg, eq, marks):
         if in_ci else f"Cập nhật mỗi {int(cfg['poll_seconds'])} giây"
     )
     badge_html = f"<span class='nav-badge'>{n_open}</span>" if n_open > 0 else ""
+    open_pos_js = json.dumps({
+        s: {
+            "side": p["side"],
+            "entry": p["entry_price"],
+            "sl": p["sl_price"],
+            "tp": p["tp_price"],
+        }
+        for s, p in state["open_positions"].items()
+    })
 
     doc = f"""<!doctype html>
 <html lang="vi">
@@ -1110,6 +1194,27 @@ def render_dashboard(state, cfg, eq, marks):
     .mobile-only {{ display:none; }}
   }}
 
+  .chart-panel {{ background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; }}
+  .chip-row {{ display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; margin-bottom:8px; scrollbar-width:none; }}
+  .chip-row::-webkit-scrollbar {{ display:none; }}
+  .c-chip {{ flex-shrink:0; border:1px solid var(--line); background:#0f172a; color:var(--muted); border-radius:999px;
+    padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; }}
+  .c-chip.active {{ background:rgba(56,189,248,0.18); border-color:var(--acc); color:#e0f2fe; }}
+  .ind-chip {{ flex-shrink:0; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:8px;
+    padding:4px 9px; font-size:11px; font-weight:600; cursor:pointer; }}
+  .ind-chip.on-ema {{ background:rgba(52,211,153,0.14); border-color:rgba(52,211,153,0.45); color:#6ee7b7; }}
+  .ind-chip.on-vol {{ background:rgba(148,163,184,0.16); border-color:rgba(148,163,184,0.4); color:#e2e8f0; }}
+  .ind-chip.on-rsi {{ background:rgba(167,139,250,0.16); border-color:rgba(167,139,250,0.45); color:#c4b5fd; }}
+  .ind-chip.on-sig {{ background:rgba(251,191,36,0.15); border-color:rgba(251,191,36,0.45); color:#fde68a; }}
+  .chart-legend {{ display:flex; flex-wrap:wrap; gap:6px 10px; font-size:11px; color:var(--muted);
+    margin-bottom:6px; min-height:30px; align-items:center; font-variant-numeric:tabular-nums; }}
+  .chart-legend b {{ color:var(--txt); font-weight:600; }}
+  .chart-box {{ width:100%; height:300px; position:relative; border-radius:10px; overflow:hidden; background:#0f172a; }}
+  .rsi-box {{ width:100%; height:105px; margin-top:8px; border-radius:10px; overflow:hidden; background:#0f172a; }}
+  @media (min-width:720px) {{ .chart-box {{ height:380px; }} .rsi-box {{ height:120px; }} }}
+  .chart-foot {{ display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:#64748b; margin-top:6px; }}
+  .reset-btn {{ background:#0f172a; color:var(--muted); border:1px solid var(--line); border-radius:7px; padding:3px 8px; font-size:10.5px; cursor:pointer; }}
+
   .install-tip {{ display:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28);
     border-radius:14px; padding:11px 13px; margin-bottom:12px; font-size:12px; line-height:1.45; color:#e0f2fe;
     align-items:center; justify-content:space-between; gap:10px; }}
@@ -1199,8 +1304,35 @@ def render_dashboard(state, cfg, eq, marks):
 
   <!-- TAB 2: THỊ TRƯỜNG -->
   <section id="main-market" class="main-pane">
+    <div class="chart-panel">
+      <div class="chip-row" id="coinChips">
+        <button class="c-chip active" data-sym="BTCUSDT" onclick="selectChartCoin('BTCUSDT', false)">BTC</button>
+        <button class="c-chip" data-sym="ETHUSDT" onclick="selectChartCoin('ETHUSDT', false)">ETH</button>
+        <button class="c-chip" data-sym="SOLUSDT" onclick="selectChartCoin('SOLUSDT', false)">SOL</button>
+        <button class="c-chip" data-sym="BNBUSDT" onclick="selectChartCoin('BNBUSDT', false)">BNB</button>
+      </div>
+      <div class="seg" style="margin-bottom:8px">
+        <button class="tf-btn active" data-tf="4h" onclick="selectChartTf('4h')">4h (5,5 tháng)</button>
+        <button class="tf-btn" data-tf="1D" onclick="selectChartTf('1D')">1 Ngày (2 năm)</button>
+        <button class="tf-btn" data-tf="1M" onclick="selectChartTf('1M')">1 Tháng (Tối đa)</button>
+      </div>
+      <div class="chip-row" style="margin-bottom:6px">
+        <button class="ind-chip on-ema" id="tog-ema" onclick="toggleInd('ema')">EMA 20/50</button>
+        <button class="ind-chip on-vol" id="tog-vol" onclick="toggleInd('vol')">Volume</button>
+        <button class="ind-chip on-rsi" id="tog-rsi" onclick="toggleInd('rsi')">RSI(14)</button>
+        <button class="ind-chip on-sig" id="tog-sig" onclick="toggleInd('sig')">Dấu giao cắt</button>
+      </div>
+      <div class="chart-legend" id="chartLegend">Đang tải biểu đồ nến...</div>
+      <div class="chart-box" id="mainChart"></div>
+      <div class="rsi-box" id="rsiChart"></div>
+      <div class="chart-foot">
+        <span id="chartMeta">Vuốt ngang xem lịch sử · Chụm 2 ngón phóng to · Giữ xem giá</span>
+        <button class="reset-btn" onclick="resetChartZoom()">⟲ Mặc định</button>
+      </div>
+    </div>
+
     <div class="coin-list">{coin_cards}</div>
-    <div class="meta-foot">Nến 4h UTC đóng lúc 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 (giờ VN GMT+7).</div>
+    <div class="meta-foot">Bấm vào từng thẻ coin ở trên để đổi biểu đồ · Nến 4h UTC đóng lúc 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 (giờ VN GMT+7).</div>
   </section>
 
   <!-- TAB 3: LÃI / LỖ -->
@@ -1273,9 +1405,26 @@ def render_dashboard(state, cfg, eq, marks):
   </button>
 </nav>
 
+<script src="assets/lightweight-charts.standalone.production.js"></script>
 <script>
 const PAGE_LOADED_AT = Date.now();
 const REFRESH_MS = {refresh_sec * 1000};
+const OPEN_POS = {open_pos_js};
+
+let chartState = {{
+  sym: 'BTCUSDT',
+  tf: '4h',
+  ema: true,
+  vol: true,
+  rsi: true,
+  sig: true,
+}};
+const chartCache = {{}};
+let mainChart = null, rsiChart = null;
+let candleSeries = null, volSeries = null, ema20Series = null, ema50Series = null, rsiSeries = null;
+let activePriceLines = [];
+let lastBarLookup = {{}};
+let syncingRange = false;
 
 function switchMain(name) {{
   document.querySelectorAll('.main-pane').forEach(p => p.classList.remove('active'));
@@ -1284,6 +1433,310 @@ function switchMain(name) {{
   if (target) target.classList.add('active');
   try {{ localStorage.setItem('ema_main_tab', name); }} catch (e) {{}}
   window.scrollTo({{ top: 0, behavior: 'auto' }});
+  if (name === 'market') {{
+    setTimeout(() => {{ ensureChartsLoaded(); }}, 40);
+  }}
+}}
+
+function calcEMA(bars, period) {{
+  const out = [];
+  if (bars.length < period) return out;
+  const k = 2 / (period + 1);
+  let sum = 0;
+  for (let i = 0; i < period; i++) sum += bars[i][4];
+  let val = sum / period;
+  out.push({{ t: bars[period - 1][0], v: val }});
+  for (let i = period; i < bars.length; i++) {{
+    val = bars[i][4] * k + val * (1 - k);
+    out.push({{ t: bars[i][0], v: val }});
+  }}
+  return out;
+}}
+
+function calcRSI(bars, period) {{
+  const out = [];
+  if (bars.length <= period) return out;
+  let ag = 0, al = 0;
+  for (let i = 1; i <= period; i++) {{
+    const d = bars[i][4] - bars[i - 1][4];
+    if (d > 0) ag += d; else al -= d;
+  }}
+  ag /= period; al /= period;
+  const pushRsi = (idx) => {{
+    const rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    out.push({{ t: bars[idx][0], v: rsi }});
+  }};
+  pushRsi(period);
+  for (let i = period + 1; i < bars.length; i++) {{
+    const d = bars[i][4] - bars[i - 1][4];
+    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+    pushRsi(i);
+  }}
+  return out;
+}}
+
+function fmtTimeKey(tsSec, tf) {{
+  if (tf === '4h') return tsSec;
+  const d = new Date(tsSec * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}}
+
+function fmtVNLabel(tsSec, tf) {{
+  const d = new Date((tsSec + 7 * 3600) * 1000);
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yy = d.getUTCFullYear();
+  if (tf === '1M') return mm + '/' + yy;
+  if (tf === '1D') return dd + '/' + mm + '/' + String(yy).slice(2);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  return dd + '/' + mm + ' ' + hh + ':00';
+}}
+
+function fmtPx(p, sym) {{
+  const dec = sym === 'BTCUSDT' ? 1 : (sym === 'SOLUSDT' ? 3 : 2);
+  return Number(p).toLocaleString('en-US', {{ minimumFractionDigits: dec, maximumFractionDigits: dec }});
+}}
+
+function updateLegend(info) {{
+  const el = document.getElementById('chartLegend');
+  if (!el || !info) return;
+  const chg = info.o ? ((info.c - info.o) / info.o * 100) : 0;
+  const cls = chg >= 0 ? 'pos' : 'neg';
+  const parts = [
+    '<span>' + info.label + '</span>',
+    '<span>O <b>' + fmtPx(info.o, chartState.sym) + '</b></span>',
+    '<span>H <b>' + fmtPx(info.h, chartState.sym) + '</b></span>',
+    '<span>L <b>' + fmtPx(info.l, chartState.sym) + '</b></span>',
+    '<span>C <b class="' + cls + '">' + fmtPx(info.c, chartState.sym) + ' (' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)</b></span>',
+  ];
+  if (chartState.ema && info.e20 != null) parts.push('<span style="color:#34d399">EMA20 <b>' + fmtPx(info.e20, chartState.sym) + '</b></span>');
+  if (chartState.ema && info.e50 != null) parts.push('<span style="color:#38bdf8">EMA50 <b>' + fmtPx(info.e50, chartState.sym) + '</b></span>');
+  if (chartState.rsi && info.rsi != null) parts.push('<span style="color:#c4b5fd">RSI <b>' + info.rsi.toFixed(1) + '</b></span>');
+  el.innerHTML = parts.join('');
+}}
+
+function initChartObjects() {{
+  if (mainChart || !window.LightweightCharts) return;
+  const mainEl = document.getElementById('mainChart');
+  const rsiEl = document.getElementById('rsiChart');
+  const baseOpts = {{
+    layout: {{ background: {{ color: '#0f172a' }}, textColor: '#94a3b8', fontSize: 11 }},
+    grid: {{
+      vertLines: {{ color: 'rgba(148,163,184,0.08)' }},
+      horzLines: {{ color: 'rgba(148,163,184,0.08)' }},
+    }},
+    crosshair: {{ mode: 0 }},
+    rightPriceScale: {{ borderColor: 'rgba(148,163,184,0.16)' }},
+    timeScale: {{ borderColor: 'rgba(148,163,184,0.16)', rightOffset: 4 }},
+    handleScroll: {{ mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }},
+    handleScale: {{ axisPressedMouseMove: true, mouseWheel: true, pinch: true }},
+  }};
+
+  mainChart = LightweightCharts.createChart(mainEl, {{
+    ...baseOpts,
+    width: mainEl.clientWidth || 340,
+    height: mainEl.clientHeight || 300,
+    localization: {{
+      timeFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, '4h') : (t.year ? (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0')+'/'+t.year) : String(t)),
+    }},
+    timeScale: {{
+      ...baseOpts.timeScale,
+      timeVisible: true,
+      secondsVisible: false,
+      tickMarkFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, chartState.tf) : (t.year ? (chartState.tf === '1M' ? (String(t.month).padStart(2,'0')+'/'+String(t.year).slice(2)) : (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0'))) : ''),
+    }},
+  }});
+
+  candleSeries = mainChart.addCandlestickSeries({{
+    upColor: '#34d399', downColor: '#f87171', borderVisible: false,
+    wickUpColor: '#34d399', wickDownColor: '#f87171',
+  }});
+  volSeries = mainChart.addHistogramSeries({{
+    priceFormat: {{ type: 'volume' }},
+    priceScaleId: '',
+  }});
+  volSeries.priceScale().applyOptions({{ scaleMargins: {{ top: 0.80, bottom: 0 }} }});
+  ema20Series = mainChart.addLineSeries({{ color: '#34d399', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false }});
+  ema50Series = mainChart.addLineSeries({{ color: '#38bdf8', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false }});
+
+  rsiChart = LightweightCharts.createChart(rsiEl, {{
+    ...baseOpts,
+    width: rsiEl.clientWidth || 340,
+    height: rsiEl.clientHeight || 105,
+    timeScale: {{ ...baseOpts.timeScale, visible: true, timeVisible: true, secondsVisible: false,
+      tickMarkFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, chartState.tf) : (t.year ? (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0')) : ''),
+    }},
+    rightPriceScale: {{ borderColor: 'rgba(148,163,184,0.16)', scaleMargins: {{ top: 0.1, bottom: 0.1 }} }},
+  }});
+  rsiSeries = rsiChart.addLineSeries({{ color: '#a78bfa', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: true }});
+  rsiSeries.createPriceLine({{ price: 70, color: 'rgba(248,113,113,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }});
+  rsiSeries.createPriceLine({{ price: 30, color: 'rgba(52,211,153,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' }});
+
+  mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {{
+    if (syncingRange || !range || !rsiChart) return;
+    syncingRange = true;
+    rsiChart.timeScale().setVisibleLogicalRange(range);
+    syncingRange = false;
+  }});
+  rsiChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {{
+    if (syncingRange || !range || !mainChart) return;
+    syncingRange = true;
+    mainChart.timeScale().setVisibleLogicalRange(range);
+    syncingRange = false;
+  }});
+
+  mainChart.subscribeCrosshairMove((param) => {{
+    if (!param || !param.time) {{
+      updateLegend(lastBarLookup.__latest);
+      return;
+    }}
+    const k = typeof param.time === 'object'
+      ? (param.time.year + '-' + String(param.time.month).padStart(2,'0') + '-' + String(param.time.day).padStart(2,'0'))
+      : String(param.time);
+    if (lastBarLookup[k]) updateLegend(lastBarLookup[k]);
+  }});
+
+  const onResize = () => {{
+    if (!mainChart) return;
+    if (mainEl.clientWidth > 0) mainChart.applyOptions({{ width: mainEl.clientWidth }});
+    if (rsiEl.clientWidth > 0) rsiChart.applyOptions({{ width: rsiEl.clientWidth }});
+  }};
+  window.addEventListener('resize', onResize);
+}}
+
+async function ensureChartsLoaded() {{
+  initChartObjects();
+  if (!mainChart) {{
+    document.getElementById('chartLegend').textContent = 'Không tải được thư viện biểu đồ.';
+    return;
+  }}
+  const mainEl = document.getElementById('mainChart');
+  const rsiEl = document.getElementById('rsiChart');
+  if (mainEl.clientWidth > 0) mainChart.applyOptions({{ width: mainEl.clientWidth }});
+  if (rsiEl.clientWidth > 0) rsiChart.applyOptions({{ width: rsiEl.clientWidth }});
+
+  const sym = chartState.sym;
+  if (!chartCache[sym]) {{
+    document.getElementById('chartLegend').textContent = 'Đang tải dữ liệu nến ' + sym.replace('USDT','') + '...';
+    try {{
+      const resp = await fetch('charts/' + sym + '.json?t=' + Math.floor(Date.now() / 60000));
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      chartCache[sym] = await resp.json();
+    }} catch (e) {{
+      document.getElementById('chartLegend').textContent = 'Chưa có dữ liệu nến (' + e.message + ')';
+      return;
+    }}
+  }}
+  drawActiveChart();
+}}
+
+function drawActiveChart() {{
+  const dataObj = chartCache[chartState.sym];
+  if (!dataObj || !mainChart) return;
+  const tf = chartState.tf;
+  const rawBars = (dataObj.bars && dataObj.bars[tf]) || [];
+  if (!rawBars.length) {{
+    document.getElementById('chartLegend').textContent = 'Chưa có nến ' + tf;
+    return;
+  }}
+
+  const prec = chartState.sym === 'BTCUSDT' ? 1 : (chartState.sym === 'SOLUSDT' ? 3 : 2);
+  candleSeries.applyOptions({{ priceFormat: {{ type: 'price', precision: prec, minMove: Math.pow(10, -prec) }} }});
+
+  const candles = rawBars.map(b => ({{ time: fmtTimeKey(b[0], tf), open: b[1], high: b[2], low: b[3], close: b[4] }}));
+  const vols = rawBars.map(b => ({{
+    time: fmtTimeKey(b[0], tf),
+    value: b[5],
+    color: b[4] >= b[1] ? 'rgba(52,211,153,0.28)' : 'rgba(248,113,113,0.28)',
+  }}));
+  const e20 = calcEMA(rawBars, 20);
+  const e50 = calcEMA(rawBars, 50);
+  const rsi = calcRSI(rawBars, 14);
+
+  const e20Map = {{}}, e50Map = {{}}, rsiMap = {{}};
+  e20.forEach(x => e20Map[x.t] = x.v);
+  e50.forEach(x => e50Map[x.t] = x.v);
+  rsi.forEach(x => rsiMap[x.t] = x.v);
+
+  lastBarLookup = {{}};
+  rawBars.forEach(b => {{
+    const tk = String(fmtTimeKey(b[0], tf));
+    const rec = {{ label: fmtVNLabel(b[0], tf), o: b[1], h: b[2], l: b[3], c: b[4], e20: e20Map[b[0]] ?? null, e50: e50Map[b[0]] ?? null, rsi: rsiMap[b[0]] ?? null }};
+    lastBarLookup[tk] = rec;
+    lastBarLookup.__latest = rec;
+  }});
+
+  candleSeries.setData(candles);
+  volSeries.setData(chartState.vol ? vols : []);
+  ema20Series.setData(chartState.ema ? e20.map(x => ({{ time: fmtTimeKey(x.t, tf), value: x.v }})) : []);
+  ema50Series.setData(chartState.ema ? e50.map(x => ({{ time: fmtTimeKey(x.t, tf), value: x.v }})) : []);
+
+  const markers = [];
+  if (chartState.sig) {{
+    for (let i = 1; i < rawBars.length; i++) {{
+      const tPrev = rawBars[i - 1][0], tCur = rawBars[i][0];
+      if (e20Map[tPrev] == null || e50Map[tPrev] == null || e20Map[tCur] == null || e50Map[tCur] == null) continue;
+      if (e20Map[tPrev] <= e50Map[tPrev] && e20Map[tCur] > e50Map[tCur]) {{
+        markers.push({{ time: fmtTimeKey(tCur, tf), position: 'belowBar', color: '#34d399', shape: 'arrowUp', text: 'L' }});
+      }} else if (e20Map[tPrev] >= e50Map[tPrev] && e20Map[tCur] < e50Map[tCur]) {{
+        markers.push({{ time: fmtTimeKey(tCur, tf), position: 'aboveBar', color: '#f87171', shape: 'arrowDown', text: 'S' }});
+      }}
+    }}
+  }}
+  candleSeries.setMarkers(markers);
+
+  activePriceLines.forEach(pl => candleSeries.removePriceLine(pl));
+  activePriceLines = [];
+  const pos = OPEN_POS[chartState.sym];
+  if (pos && tf === '4h') {{
+    activePriceLines.push(candleSeries.createPriceLine({{ price: pos.entry, color: '#94a3b8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: pos.side === 1 ? 'LONG' : 'SHORT' }}));
+    activePriceLines.push(candleSeries.createPriceLine({{ price: pos.sl, color: '#f87171', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: 'SL' }}));
+    activePriceLines.push(candleSeries.createPriceLine({{ price: pos.tp, color: '#34d399', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: 'TP' }}));
+  }}
+
+  const rsiEl = document.getElementById('rsiChart');
+  rsiEl.style.display = chartState.rsi ? 'block' : 'none';
+  if (chartState.rsi && rsiEl.clientWidth > 0) rsiChart.applyOptions({{ width: rsiEl.clientWidth }});
+  rsiSeries.setData(chartState.rsi ? rsi.map(x => ({{ time: fmtTimeKey(x.t, tf), value: x.v }})) : []);
+
+  const showCount = tf === '4h' ? 80 : (tf === '1D' ? 90 : rawBars.length);
+  const from = Math.max(0, rawBars.length - showCount);
+  mainChart.timeScale().setVisibleLogicalRange({{ from, to: rawBars.length + 2 }});
+  if (chartState.rsi) rsiChart.timeScale().setVisibleLogicalRange({{ from, to: rawBars.length + 2 }});
+
+  updateLegend(lastBarLookup.__latest);
+  document.getElementById('chartMeta').textContent = rawBars.length + ' nến ' + tf + ' · ' + (dataObj.source || 'OKX') + ' · Vuốt lùi xem lịch sử';
+}}
+
+function selectChartCoin(sym, scrollTop) {{
+  chartState.sym = sym;
+  document.querySelectorAll('#coinChips .c-chip').forEach(b => b.classList.toggle('active', b.dataset.sym === sym));
+  try {{ localStorage.setItem('ema_chart_sym', sym); }} catch (e) {{}}
+  if (document.getElementById('main-market').classList.contains('active')) ensureChartsLoaded();
+  if (scrollTop) window.scrollTo({{ top: 0, behavior: 'smooth' }});
+}}
+
+function selectChartTf(tf) {{
+  chartState.tf = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === tf));
+  try {{ localStorage.setItem('ema_chart_tf', tf); }} catch (e) {{}}
+  drawActiveChart();
+}}
+
+function toggleInd(key) {{
+  chartState[key] = !chartState[key];
+  const btn = document.getElementById('tog-' + key);
+  if (btn) btn.className = 'ind-chip' + (chartState[key] ? (' on-' + key) : '');
+  try {{ localStorage.setItem('ema_chart_' + key, chartState[key] ? '1' : '0'); }} catch (e) {{}}
+  drawActiveChart();
+}}
+
+function resetChartZoom() {{
+  drawActiveChart();
 }}
 
 function showPnl(kind, btn) {{
@@ -1320,6 +1773,24 @@ function updateCountdown() {{
 
 (function init() {{
   try {{
+    const cs = localStorage.getItem('ema_chart_sym');
+    if (cs && document.querySelector('#coinChips .c-chip[data-sym="' + cs + '"]')) {{
+      chartState.sym = cs;
+      document.querySelectorAll('#coinChips .c-chip').forEach(b => b.classList.toggle('active', b.dataset.sym === cs));
+    }}
+    const ct = localStorage.getItem('ema_chart_tf');
+    if (ct && document.querySelector('.tf-btn[data-tf="' + ct + '"]')) {{
+      chartState.tf = ct;
+      document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === ct));
+    }}
+    ['ema','vol','rsi','sig'].forEach(k => {{
+      const saved = localStorage.getItem('ema_chart_' + k);
+      if (saved === '0') {{
+        chartState[k] = false;
+        const btn = document.getElementById('tog-' + k);
+        if (btn) btn.className = 'ind-chip';
+      }}
+    }});
     const mt = localStorage.getItem('ema_main_tab');
     if (mt && document.getElementById('main-' + mt)) switchMain(mt);
     const pt = localStorage.getItem('ema_pnl_tab');

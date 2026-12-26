@@ -1,5 +1,5 @@
-const CACHE_NAME = "ema-paper-bot-v1";
-const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-180.png", "./icons/icon-192.png"];
+const CACHE_NAME = "ema-paper-bot-v2";
+const SHELL = ["./", "./index.html", "./manifest.json", "./icons/icon-180.png", "./icons/icon-192.png", "./assets/lightweight-charts.standalone.production.js"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
