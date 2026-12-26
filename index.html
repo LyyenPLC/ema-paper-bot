@@ -152,6 +152,27 @@
     .mobile-only { display:none; }
   }
 
+  .chart-panel { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; }
+  .chip-row { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; margin-bottom:8px; scrollbar-width:none; }
+  .chip-row::-webkit-scrollbar { display:none; }
+  .c-chip { flex-shrink:0; border:1px solid var(--line); background:#0f172a; color:var(--muted); border-radius:999px;
+    padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; }
+  .c-chip.active { background:rgba(56,189,248,0.18); border-color:var(--acc); color:#e0f2fe; }
+  .ind-chip { flex-shrink:0; border:1px solid var(--line); background:transparent; color:var(--muted); border-radius:8px;
+    padding:4px 9px; font-size:11px; font-weight:600; cursor:pointer; }
+  .ind-chip.on-ema { background:rgba(52,211,153,0.14); border-color:rgba(52,211,153,0.45); color:#6ee7b7; }
+  .ind-chip.on-vol { background:rgba(148,163,184,0.16); border-color:rgba(148,163,184,0.4); color:#e2e8f0; }
+  .ind-chip.on-rsi { background:rgba(167,139,250,0.16); border-color:rgba(167,139,250,0.45); color:#c4b5fd; }
+  .ind-chip.on-sig { background:rgba(251,191,36,0.15); border-color:rgba(251,191,36,0.45); color:#fde68a; }
+  .chart-legend { display:flex; flex-wrap:wrap; gap:6px 10px; font-size:11px; color:var(--muted);
+    margin-bottom:6px; min-height:30px; align-items:center; font-variant-numeric:tabular-nums; }
+  .chart-legend b { color:var(--txt); font-weight:600; }
+  .chart-box { width:100%; height:300px; position:relative; border-radius:10px; overflow:hidden; background:#0f172a; }
+  .rsi-box { width:100%; height:105px; margin-top:8px; border-radius:10px; overflow:hidden; background:#0f172a; }
+  @media (min-width:720px) { .chart-box { height:380px; } .rsi-box { height:120px; } }
+  .chart-foot { display:flex; justify-content:space-between; align-items:center; font-size:10.5px; color:#64748b; margin-top:6px; }
+  .reset-btn { background:#0f172a; color:var(--muted); border:1px solid var(--line); border-radius:7px; padding:3px 8px; font-size:10.5px; cursor:pointer; }
+
   .install-tip { display:none; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28);
     border-radius:14px; padding:11px 13px; margin-bottom:12px; font-size:12px; line-height:1.45; color:#e0f2fe;
     align-items:center; justify-content:space-between; gap:10px; }
@@ -181,7 +202,7 @@
     <img src="icons/icon-180.png" alt="EMA Bot">
     <div>
       <div class="brand-title">EMA 4h Bot <span class="paper-tag">PAPER</span></div>
-      <div class="brand-sub">12-26 21:11 · OKX USDT-SWAP</div>
+      <div class="brand-sub">12-26 21:27 · OKX USDT-SWAP</div>
     </div>
   </div>
   <button class="refresh-btn" onclick="manualRefresh()" aria-label="Làm mới">
@@ -201,7 +222,7 @@
     <div class="hero">
       <div class="hero-top">
         <span class="hero-lbl">Tổng tài sản giả lập (Ví chung)</span>
-        <span class="countdown" id="cd4h">4h: 01:48:04</span>
+        <span class="countdown" id="cd4h">4h: 01:32:24</span>
       </div>
       <div class="hero-eq">$4,000.00</div>
       <div class="hero-sub">
@@ -218,7 +239,7 @@
 
     <div class="panel">
       <h2><span>Đường cong vốn</span><span style="font-weight:500;text-transform:none">Max DD 0.00%</span></h2>
-      <svg viewBox="0 0 760 190" style="width:100%;height:auto;display:block"><defs><linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.0"/></linearGradient></defs><line x1="26" y1="95.0" x2="734" y2="95.0" stroke="#475569" stroke-dasharray="4,4" stroke-width="1"/><polygon fill="url(#eqGrad)" points="26.0,164.0 26.0,95.0 262.0,95.0 498.0,95.0 734.0,95.0 734.0,164.0"/><polyline fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="26.0,95.0 262.0,95.0 498.0,95.0 734.0,95.0"/><circle cx="734.0" cy="95.0" r="4.5" fill="#34d399"/><text x="26" y="16" fill="#94a3b8" font-size="11">Cao $4,020.00</text><text x="26" y="183" fill="#94a3b8" font-size="11">Thấp $3,980.00</text><text x="734" y="90.0" text-anchor="end" fill="#94a3b8" font-size="10">Gốc $4,000</text></svg>
+      <svg viewBox="0 0 760 190" style="width:100%;height:auto;display:block"><defs><linearGradient id="eqGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.28"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.0"/></linearGradient></defs><line x1="26" y1="95.0" x2="734" y2="95.0" stroke="#475569" stroke-dasharray="4,4" stroke-width="1"/><polygon fill="url(#eqGrad)" points="26.0,164.0 26.0,95.0 203.0,95.0 380.0,95.0 557.0,95.0 734.0,95.0 734.0,164.0"/><polyline fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="26.0,95.0 203.0,95.0 380.0,95.0 557.0,95.0 734.0,95.0"/><circle cx="734.0" cy="95.0" r="4.5" fill="#34d399"/><text x="26" y="16" fill="#94a3b8" font-size="11">Cao $4,020.00</text><text x="26" y="183" fill="#94a3b8" font-size="11">Thấp $3,980.00</text><text x="734" y="90.0" text-anchor="end" fill="#94a3b8" font-size="10">Gốc $4,000</text></svg>
     </div>
 
     <div class="stats-grid">
@@ -230,7 +251,7 @@
 
     <div class="panel">
       <h2><span>4 đồng coin theo dõi</span><span style="font-weight:500;text-transform:none">Bấm xem chi tiết ›</span></h2>
-      <button class='qr-row' onclick="switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#f59e0b'>B</span><div><b>BTC</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$49,431.30</b><span class='pill-xs pill-pos'>+2.14%</span></div></button><button class='qr-row' onclick="switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#818cf8'>E</span><div><b>ETH</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$1,577.17</b><span class='pill-xs pill-pos'>+1.90%</span></div></button><button class='qr-row' onclick="switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#2dd4bf'>S</span><div><b>SOL</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$60.20</b><span class='pill-xs pill-pos'>+1.38%</span></div></button><button class='qr-row' onclick="switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#facc15'>B</span><div><b>BNB</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$466.47</b><span class='pill-xs pill-pos'>+1.38%</span></div></button>
+      <button class='qr-row' onclick="selectChartCoin('BTCUSDT', false); switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#f59e0b'>B</span><div><b>BTC</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$49,345.20</b><span class='pill-xs pill-pos'>+2.14%</span></div></button><button class='qr-row' onclick="selectChartCoin('ETHUSDT', false); switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#818cf8'>E</span><div><b>ETH</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$1,575.67</b><span class='pill-xs pill-pos'>+1.90%</span></div></button><button class='qr-row' onclick="selectChartCoin('SOLUSDT', false); switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#2dd4bf'>S</span><div><b>SOL</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$60.14</b><span class='pill-xs pill-pos'>+1.38%</span></div></button><button class='qr-row' onclick="selectChartCoin('BNBUSDT', false); switchMain('market')"><div class='qr-left'><span class='coin-dot' style='background:#facc15'>B</span><div><b>BNB</b><span class='qr-sub'>BULL · Chờ giao cắt</span></div></div><div class='qr-right'><b>$465.91</b><span class='pill-xs pill-pos'>+1.38%</span></div></button>
     </div>
 
     <div class="meta-foot">
@@ -241,8 +262,35 @@
 
   <!-- TAB 2: THỊ TRƯỜNG -->
   <section id="main-market" class="main-pane">
-    <div class="coin-list"><div class='coin-card'><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#f59e0b'>B</span><div><div class='cc-sym'>BTC<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$49,431.30</b><span class='pill pill-pos'>BULL +2.14%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:21.4%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +2.14%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$48,600.58</b></div><div><span>EMA 50</span><b>$47,581.71</b></div><div><span>ATR (14)</span><b>2.00%</b></div><div><span>SL / TP dự kiến</span><b>-4.0% / +8.0%</b></div><div><span>Funding 8h</span><b>+0.0006%</b></div><div><span>Spread</span><b>0.02 bps</b></div></div></div><div class='coin-card'><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#818cf8'>E</span><div><div class='cc-sym'>ETH<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$1,577.17</b><span class='pill pill-pos'>BULL +1.90%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:19.0%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.90%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$1,556.46</b></div><div><span>EMA 50</span><b>$1,527.48</b></div><div><span>ATR (14)</span><b>2.15%</b></div><div><span>SL / TP dự kiến</span><b>-4.3% / +8.6%</b></div><div><span>Funding 8h</span><b>-0.0025%</b></div><div><span>Spread</span><b>0.06 bps</b></div></div></div><div class='coin-card'><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#2dd4bf'>S</span><div><div class='cc-sym'>SOL<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$60.20</b><span class='pill pill-pos'>BULL +1.38%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:13.8%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.38%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$60.23</b></div><div><span>EMA 50</span><b>$59.42</b></div><div><span>ATR (14)</span><b>2.04%</b></div><div><span>SL / TP dự kiến</span><b>-4.1% / +8.2%</b></div><div><span>Funding 8h</span><b>-0.0066%</b></div><div><span>Spread</span><b>1.66 bps</b></div></div></div><div class='coin-card'><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#facc15'>B</span><div><div class='cc-sym'>BNB<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$466.47</b><span class='pill pill-pos'>BULL +1.38%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:13.8%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.38%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$461.39</b></div><div><span>EMA 50</span><b>$455.11</b></div><div><span>ATR (14)</span><b>1.57%</b></div><div><span>SL / TP dự kiến</span><b>-3.1% / +6.3%</b></div><div><span>Funding 8h</span><b>-0.0038%</b></div><div><span>Spread</span><b>0.21 bps</b></div></div></div></div>
-    <div class="meta-foot">Nến 4h UTC đóng lúc 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 (giờ VN GMT+7).</div>
+    <div class="chart-panel">
+      <div class="chip-row" id="coinChips">
+        <button class="c-chip active" data-sym="BTCUSDT" onclick="selectChartCoin('BTCUSDT', false)">BTC</button>
+        <button class="c-chip" data-sym="ETHUSDT" onclick="selectChartCoin('ETHUSDT', false)">ETH</button>
+        <button class="c-chip" data-sym="SOLUSDT" onclick="selectChartCoin('SOLUSDT', false)">SOL</button>
+        <button class="c-chip" data-sym="BNBUSDT" onclick="selectChartCoin('BNBUSDT', false)">BNB</button>
+      </div>
+      <div class="seg" style="margin-bottom:8px">
+        <button class="tf-btn active" data-tf="4h" onclick="selectChartTf('4h')">4h (5,5 tháng)</button>
+        <button class="tf-btn" data-tf="1D" onclick="selectChartTf('1D')">1 Ngày (2 năm)</button>
+        <button class="tf-btn" data-tf="1M" onclick="selectChartTf('1M')">1 Tháng (Tối đa)</button>
+      </div>
+      <div class="chip-row" style="margin-bottom:6px">
+        <button class="ind-chip on-ema" id="tog-ema" onclick="toggleInd('ema')">EMA 20/50</button>
+        <button class="ind-chip on-vol" id="tog-vol" onclick="toggleInd('vol')">Volume</button>
+        <button class="ind-chip on-rsi" id="tog-rsi" onclick="toggleInd('rsi')">RSI(14)</button>
+        <button class="ind-chip on-sig" id="tog-sig" onclick="toggleInd('sig')">Dấu giao cắt</button>
+      </div>
+      <div class="chart-legend" id="chartLegend">Đang tải biểu đồ nến...</div>
+      <div class="chart-box" id="mainChart"></div>
+      <div class="rsi-box" id="rsiChart"></div>
+      <div class="chart-foot">
+        <span id="chartMeta">Vuốt ngang xem lịch sử · Chụm 2 ngón phóng to · Giữ xem giá</span>
+        <button class="reset-btn" onclick="resetChartZoom()">⟲ Mặc định</button>
+      </div>
+    </div>
+
+    <div class="coin-list"><div class='coin-card' style='cursor:pointer' onclick="selectChartCoin('BTCUSDT', true)"><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#f59e0b'>B</span><div><div class='cc-sym'>BTC<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$49,345.20</b><span class='pill pill-pos'>BULL +2.14%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:21.4%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +2.14%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$48,600.58</b></div><div><span>EMA 50</span><b>$47,581.71</b></div><div><span>ATR (14)</span><b>2.00%</b></div><div><span>SL / TP dự kiến</span><b>-4.0% / +8.0%</b></div><div><span>Funding 8h</span><b>+0.0005%</b></div><div><span>Spread</span><b>0.02 bps</b></div></div></div><div class='coin-card' style='cursor:pointer' onclick="selectChartCoin('ETHUSDT', true)"><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#818cf8'>E</span><div><div class='cc-sym'>ETH<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$1,575.67</b><span class='pill pill-pos'>BULL +1.90%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:19.0%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.90%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$1,556.46</b></div><div><span>EMA 50</span><b>$1,527.48</b></div><div><span>ATR (14)</span><b>2.16%</b></div><div><span>SL / TP dự kiến</span><b>-4.3% / +8.6%</b></div><div><span>Funding 8h</span><b>-0.0022%</b></div><div><span>Spread</span><b>0.06 bps</b></div></div></div><div class='coin-card' style='cursor:pointer' onclick="selectChartCoin('SOLUSDT', true)"><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#2dd4bf'>S</span><div><div class='cc-sym'>SOL<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$60.14</b><span class='pill pill-pos'>BULL +1.38%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:13.8%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.38%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$60.23</b></div><div><span>EMA 50</span><b>$59.42</b></div><div><span>ATR (14)</span><b>2.05%</b></div><div><span>SL / TP dự kiến</span><b>-4.1% / +8.2%</b></div><div><span>Funding 8h</span><b>-0.0069%</b></div><div><span>Spread</span><b>1.66 bps</b></div></div></div><div class='coin-card' style='cursor:pointer' onclick="selectChartCoin('BNBUSDT', true)"><div class='cc-head'><div class='qr-left'><span class='coin-dot lg' style='background:#facc15'>B</span><div><div class='cc-sym'>BNB<span>/USDT</span></div><div class='cc-stat'><i class='dot dot-idle'></i>Chờ giao cắt</div></div></div><div class='cc-px'><b>$465.91</b><span class='pill pill-pos'>BULL +1.38%</span></div></div><div class='gap-wrap'><div class='gap-track'><span class='gap-mid'></span><span class='gap-fill' style='left:50.0%;width:13.8%;background:#34d399'></span></div><div class='gap-lbl'><span>EMA20 &lt; EMA50</span><span>Chênh +1.38%</span><span>EMA20 &gt; EMA50</span></div></div><div class='cc-grid'><div><span>EMA 20</span><b>$461.39</b></div><div><span>EMA 50</span><b>$455.11</b></div><div><span>ATR (14)</span><b>1.58%</b></div><div><span>SL / TP dự kiến</span><b>-3.2% / +6.3%</b></div><div><span>Funding 8h</span><b>-0.0033%</b></div><div><span>Spread</span><b>0.21 bps</b></div></div></div></div>
+    <div class="meta-foot">Bấm vào từng thẻ coin ở trên để đổi biểu đồ · Nến 4h UTC đóng lúc 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 (giờ VN GMT+7).</div>
   </section>
 
   <!-- TAB 3: LÃI / LỖ -->
@@ -315,9 +363,26 @@
   </button>
 </nav>
 
+<script src="assets/lightweight-charts.standalone.production.js"></script>
 <script>
 const PAGE_LOADED_AT = Date.now();
 const REFRESH_MS = 60000;
+const OPEN_POS = {};
+
+let chartState = {
+  sym: 'BTCUSDT',
+  tf: '4h',
+  ema: true,
+  vol: true,
+  rsi: true,
+  sig: true,
+};
+const chartCache = {};
+let mainChart = null, rsiChart = null;
+let candleSeries = null, volSeries = null, ema20Series = null, ema50Series = null, rsiSeries = null;
+let activePriceLines = [];
+let lastBarLookup = {};
+let syncingRange = false;
 
 function switchMain(name) {
   document.querySelectorAll('.main-pane').forEach(p => p.classList.remove('active'));
@@ -326,6 +391,310 @@ function switchMain(name) {
   if (target) target.classList.add('active');
   try { localStorage.setItem('ema_main_tab', name); } catch (e) {}
   window.scrollTo({ top: 0, behavior: 'auto' });
+  if (name === 'market') {
+    setTimeout(() => { ensureChartsLoaded(); }, 40);
+  }
+}
+
+function calcEMA(bars, period) {
+  const out = [];
+  if (bars.length < period) return out;
+  const k = 2 / (period + 1);
+  let sum = 0;
+  for (let i = 0; i < period; i++) sum += bars[i][4];
+  let val = sum / period;
+  out.push({ t: bars[period - 1][0], v: val });
+  for (let i = period; i < bars.length; i++) {
+    val = bars[i][4] * k + val * (1 - k);
+    out.push({ t: bars[i][0], v: val });
+  }
+  return out;
+}
+
+function calcRSI(bars, period) {
+  const out = [];
+  if (bars.length <= period) return out;
+  let ag = 0, al = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = bars[i][4] - bars[i - 1][4];
+    if (d > 0) ag += d; else al -= d;
+  }
+  ag /= period; al /= period;
+  const pushRsi = (idx) => {
+    const rsi = al === 0 ? 100 : 100 - 100 / (1 + ag / al);
+    out.push({ t: bars[idx][0], v: rsi });
+  };
+  pushRsi(period);
+  for (let i = period + 1; i < bars.length; i++) {
+    const d = bars[i][4] - bars[i - 1][4];
+    ag = (ag * (period - 1) + (d > 0 ? d : 0)) / period;
+    al = (al * (period - 1) + (d < 0 ? -d : 0)) / period;
+    pushRsi(i);
+  }
+  return out;
+}
+
+function fmtTimeKey(tsSec, tf) {
+  if (tf === '4h') return tsSec;
+  const d = new Date(tsSec * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function fmtVNLabel(tsSec, tf) {
+  const d = new Date((tsSec + 7 * 3600) * 1000);
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yy = d.getUTCFullYear();
+  if (tf === '1M') return mm + '/' + yy;
+  if (tf === '1D') return dd + '/' + mm + '/' + String(yy).slice(2);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  return dd + '/' + mm + ' ' + hh + ':00';
+}
+
+function fmtPx(p, sym) {
+  const dec = sym === 'BTCUSDT' ? 1 : (sym === 'SOLUSDT' ? 3 : 2);
+  return Number(p).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function updateLegend(info) {
+  const el = document.getElementById('chartLegend');
+  if (!el || !info) return;
+  const chg = info.o ? ((info.c - info.o) / info.o * 100) : 0;
+  const cls = chg >= 0 ? 'pos' : 'neg';
+  const parts = [
+    '<span>' + info.label + '</span>',
+    '<span>O <b>' + fmtPx(info.o, chartState.sym) + '</b></span>',
+    '<span>H <b>' + fmtPx(info.h, chartState.sym) + '</b></span>',
+    '<span>L <b>' + fmtPx(info.l, chartState.sym) + '</b></span>',
+    '<span>C <b class="' + cls + '">' + fmtPx(info.c, chartState.sym) + ' (' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%)</b></span>',
+  ];
+  if (chartState.ema && info.e20 != null) parts.push('<span style="color:#34d399">EMA20 <b>' + fmtPx(info.e20, chartState.sym) + '</b></span>');
+  if (chartState.ema && info.e50 != null) parts.push('<span style="color:#38bdf8">EMA50 <b>' + fmtPx(info.e50, chartState.sym) + '</b></span>');
+  if (chartState.rsi && info.rsi != null) parts.push('<span style="color:#c4b5fd">RSI <b>' + info.rsi.toFixed(1) + '</b></span>');
+  el.innerHTML = parts.join('');
+}
+
+function initChartObjects() {
+  if (mainChart || !window.LightweightCharts) return;
+  const mainEl = document.getElementById('mainChart');
+  const rsiEl = document.getElementById('rsiChart');
+  const baseOpts = {
+    layout: { background: { color: '#0f172a' }, textColor: '#94a3b8', fontSize: 11 },
+    grid: {
+      vertLines: { color: 'rgba(148,163,184,0.08)' },
+      horzLines: { color: 'rgba(148,163,184,0.08)' },
+    },
+    crosshair: { mode: 0 },
+    rightPriceScale: { borderColor: 'rgba(148,163,184,0.16)' },
+    timeScale: { borderColor: 'rgba(148,163,184,0.16)', rightOffset: 4 },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+  };
+
+  mainChart = LightweightCharts.createChart(mainEl, {
+    ...baseOpts,
+    width: mainEl.clientWidth || 340,
+    height: mainEl.clientHeight || 300,
+    localization: {
+      timeFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, '4h') : (t.year ? (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0')+'/'+t.year) : String(t)),
+    },
+    timeScale: {
+      ...baseOpts.timeScale,
+      timeVisible: true,
+      secondsVisible: false,
+      tickMarkFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, chartState.tf) : (t.year ? (chartState.tf === '1M' ? (String(t.month).padStart(2,'0')+'/'+String(t.year).slice(2)) : (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0'))) : ''),
+    },
+  });
+
+  candleSeries = mainChart.addCandlestickSeries({
+    upColor: '#34d399', downColor: '#f87171', borderVisible: false,
+    wickUpColor: '#34d399', wickDownColor: '#f87171',
+  });
+  volSeries = mainChart.addHistogramSeries({
+    priceFormat: { type: 'volume' },
+    priceScaleId: '',
+  });
+  volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0 } });
+  ema20Series = mainChart.addLineSeries({ color: '#34d399', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false });
+  ema50Series = mainChart.addLineSeries({ color: '#38bdf8', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: false });
+
+  rsiChart = LightweightCharts.createChart(rsiEl, {
+    ...baseOpts,
+    width: rsiEl.clientWidth || 340,
+    height: rsiEl.clientHeight || 105,
+    timeScale: { ...baseOpts.timeScale, visible: true, timeVisible: true, secondsVisible: false,
+      tickMarkFormatter: (t) => typeof t === 'number' ? fmtVNLabel(t, chartState.tf) : (t.year ? (String(t.day).padStart(2,'0')+'/'+String(t.month).padStart(2,'0')) : ''),
+    },
+    rightPriceScale: { borderColor: 'rgba(148,163,184,0.16)', scaleMargins: { top: 0.1, bottom: 0.1 } },
+  });
+  rsiSeries = rsiChart.addLineSeries({ color: '#a78bfa', lineWidth: 1.6, priceLineVisible: false, lastValueVisible: true });
+  rsiSeries.createPriceLine({ price: 70, color: 'rgba(248,113,113,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
+  rsiSeries.createPriceLine({ price: 30, color: 'rgba(52,211,153,0.45)', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '' });
+
+  mainChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    if (syncingRange || !range || !rsiChart) return;
+    syncingRange = true;
+    rsiChart.timeScale().setVisibleLogicalRange(range);
+    syncingRange = false;
+  });
+  rsiChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    if (syncingRange || !range || !mainChart) return;
+    syncingRange = true;
+    mainChart.timeScale().setVisibleLogicalRange(range);
+    syncingRange = false;
+  });
+
+  mainChart.subscribeCrosshairMove((param) => {
+    if (!param || !param.time) {
+      updateLegend(lastBarLookup.__latest);
+      return;
+    }
+    const k = typeof param.time === 'object'
+      ? (param.time.year + '-' + String(param.time.month).padStart(2,'0') + '-' + String(param.time.day).padStart(2,'0'))
+      : String(param.time);
+    if (lastBarLookup[k]) updateLegend(lastBarLookup[k]);
+  });
+
+  const onResize = () => {
+    if (!mainChart) return;
+    if (mainEl.clientWidth > 0) mainChart.applyOptions({ width: mainEl.clientWidth });
+    if (rsiEl.clientWidth > 0) rsiChart.applyOptions({ width: rsiEl.clientWidth });
+  };
+  window.addEventListener('resize', onResize);
+}
+
+async function ensureChartsLoaded() {
+  initChartObjects();
+  if (!mainChart) {
+    document.getElementById('chartLegend').textContent = 'Không tải được thư viện biểu đồ.';
+    return;
+  }
+  const mainEl = document.getElementById('mainChart');
+  const rsiEl = document.getElementById('rsiChart');
+  if (mainEl.clientWidth > 0) mainChart.applyOptions({ width: mainEl.clientWidth });
+  if (rsiEl.clientWidth > 0) rsiChart.applyOptions({ width: rsiEl.clientWidth });
+
+  const sym = chartState.sym;
+  if (!chartCache[sym]) {
+    document.getElementById('chartLegend').textContent = 'Đang tải dữ liệu nến ' + sym.replace('USDT','') + '...';
+    try {
+      const resp = await fetch('charts/' + sym + '.json?t=' + Math.floor(Date.now() / 60000));
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      chartCache[sym] = await resp.json();
+    } catch (e) {
+      document.getElementById('chartLegend').textContent = 'Chưa có dữ liệu nến (' + e.message + ')';
+      return;
+    }
+  }
+  drawActiveChart();
+}
+
+function drawActiveChart() {
+  const dataObj = chartCache[chartState.sym];
+  if (!dataObj || !mainChart) return;
+  const tf = chartState.tf;
+  const rawBars = (dataObj.bars && dataObj.bars[tf]) || [];
+  if (!rawBars.length) {
+    document.getElementById('chartLegend').textContent = 'Chưa có nến ' + tf;
+    return;
+  }
+
+  const prec = chartState.sym === 'BTCUSDT' ? 1 : (chartState.sym === 'SOLUSDT' ? 3 : 2);
+  candleSeries.applyOptions({ priceFormat: { type: 'price', precision: prec, minMove: Math.pow(10, -prec) } });
+
+  const candles = rawBars.map(b => ({ time: fmtTimeKey(b[0], tf), open: b[1], high: b[2], low: b[3], close: b[4] }));
+  const vols = rawBars.map(b => ({
+    time: fmtTimeKey(b[0], tf),
+    value: b[5],
+    color: b[4] >= b[1] ? 'rgba(52,211,153,0.28)' : 'rgba(248,113,113,0.28)',
+  }));
+  const e20 = calcEMA(rawBars, 20);
+  const e50 = calcEMA(rawBars, 50);
+  const rsi = calcRSI(rawBars, 14);
+
+  const e20Map = {}, e50Map = {}, rsiMap = {};
+  e20.forEach(x => e20Map[x.t] = x.v);
+  e50.forEach(x => e50Map[x.t] = x.v);
+  rsi.forEach(x => rsiMap[x.t] = x.v);
+
+  lastBarLookup = {};
+  rawBars.forEach(b => {
+    const tk = String(fmtTimeKey(b[0], tf));
+    const rec = { label: fmtVNLabel(b[0], tf), o: b[1], h: b[2], l: b[3], c: b[4], e20: e20Map[b[0]] ?? null, e50: e50Map[b[0]] ?? null, rsi: rsiMap[b[0]] ?? null };
+    lastBarLookup[tk] = rec;
+    lastBarLookup.__latest = rec;
+  });
+
+  candleSeries.setData(candles);
+  volSeries.setData(chartState.vol ? vols : []);
+  ema20Series.setData(chartState.ema ? e20.map(x => ({ time: fmtTimeKey(x.t, tf), value: x.v })) : []);
+  ema50Series.setData(chartState.ema ? e50.map(x => ({ time: fmtTimeKey(x.t, tf), value: x.v })) : []);
+
+  const markers = [];
+  if (chartState.sig) {
+    for (let i = 1; i < rawBars.length; i++) {
+      const tPrev = rawBars[i - 1][0], tCur = rawBars[i][0];
+      if (e20Map[tPrev] == null || e50Map[tPrev] == null || e20Map[tCur] == null || e50Map[tCur] == null) continue;
+      if (e20Map[tPrev] <= e50Map[tPrev] && e20Map[tCur] > e50Map[tCur]) {
+        markers.push({ time: fmtTimeKey(tCur, tf), position: 'belowBar', color: '#34d399', shape: 'arrowUp', text: 'L' });
+      } else if (e20Map[tPrev] >= e50Map[tPrev] && e20Map[tCur] < e50Map[tCur]) {
+        markers.push({ time: fmtTimeKey(tCur, tf), position: 'aboveBar', color: '#f87171', shape: 'arrowDown', text: 'S' });
+      }
+    }
+  }
+  candleSeries.setMarkers(markers);
+
+  activePriceLines.forEach(pl => candleSeries.removePriceLine(pl));
+  activePriceLines = [];
+  const pos = OPEN_POS[chartState.sym];
+  if (pos && tf === '4h') {
+    activePriceLines.push(candleSeries.createPriceLine({ price: pos.entry, color: '#94a3b8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: pos.side === 1 ? 'LONG' : 'SHORT' }));
+    activePriceLines.push(candleSeries.createPriceLine({ price: pos.sl, color: '#f87171', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: 'SL' }));
+    activePriceLines.push(candleSeries.createPriceLine({ price: pos.tp, color: '#34d399', lineWidth: 1.5, lineStyle: 2, axisLabelVisible: true, title: 'TP' }));
+  }
+
+  const rsiEl = document.getElementById('rsiChart');
+  rsiEl.style.display = chartState.rsi ? 'block' : 'none';
+  if (chartState.rsi && rsiEl.clientWidth > 0) rsiChart.applyOptions({ width: rsiEl.clientWidth });
+  rsiSeries.setData(chartState.rsi ? rsi.map(x => ({ time: fmtTimeKey(x.t, tf), value: x.v })) : []);
+
+  const showCount = tf === '4h' ? 80 : (tf === '1D' ? 90 : rawBars.length);
+  const from = Math.max(0, rawBars.length - showCount);
+  mainChart.timeScale().setVisibleLogicalRange({ from, to: rawBars.length + 2 });
+  if (chartState.rsi) rsiChart.timeScale().setVisibleLogicalRange({ from, to: rawBars.length + 2 });
+
+  updateLegend(lastBarLookup.__latest);
+  document.getElementById('chartMeta').textContent = rawBars.length + ' nến ' + tf + ' · ' + (dataObj.source || 'OKX') + ' · Vuốt lùi xem lịch sử';
+}
+
+function selectChartCoin(sym, scrollTop) {
+  chartState.sym = sym;
+  document.querySelectorAll('#coinChips .c-chip').forEach(b => b.classList.toggle('active', b.dataset.sym === sym));
+  try { localStorage.setItem('ema_chart_sym', sym); } catch (e) {}
+  if (document.getElementById('main-market').classList.contains('active')) ensureChartsLoaded();
+  if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function selectChartTf(tf) {
+  chartState.tf = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === tf));
+  try { localStorage.setItem('ema_chart_tf', tf); } catch (e) {}
+  drawActiveChart();
+}
+
+function toggleInd(key) {
+  chartState[key] = !chartState[key];
+  const btn = document.getElementById('tog-' + key);
+  if (btn) btn.className = 'ind-chip' + (chartState[key] ? (' on-' + key) : '');
+  try { localStorage.setItem('ema_chart_' + key, chartState[key] ? '1' : '0'); } catch (e) {}
+  drawActiveChart();
+}
+
+function resetChartZoom() {
+  drawActiveChart();
 }
 
 function showPnl(kind, btn) {
@@ -362,6 +731,24 @@ function updateCountdown() {
 
 (function init() {
   try {
+    const cs = localStorage.getItem('ema_chart_sym');
+    if (cs && document.querySelector('#coinChips .c-chip[data-sym="' + cs + '"]')) {
+      chartState.sym = cs;
+      document.querySelectorAll('#coinChips .c-chip').forEach(b => b.classList.toggle('active', b.dataset.sym === cs));
+    }
+    const ct = localStorage.getItem('ema_chart_tf');
+    if (ct && document.querySelector('.tf-btn[data-tf="' + ct + '"]')) {
+      chartState.tf = ct;
+      document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === ct));
+    }
+    ['ema','vol','rsi','sig'].forEach(k => {
+      const saved = localStorage.getItem('ema_chart_' + k);
+      if (saved === '0') {
+        chartState[k] = false;
+        const btn = document.getElementById('tog-' + k);
+        if (btn) btn.className = 'ind-chip';
+      }
+    });
     const mt = localStorage.getItem('ema_main_tab');
     if (mt && document.getElementById('main-' + mt)) switchMain(mt);
     const pt = localStorage.getItem('ema_pnl_tab');
