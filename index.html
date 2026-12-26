@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="15">
+<title>Paper Bot 4h EMA(20/50) — Ví $4,000</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { font-size:22px; margin:0 0 6px; }
+  .sub { color:#94a3b8; font-size:13px; margin-bottom:20px; }
+  .tag { background:#1e293b; border:1px solid #334155; color:#38bdf8; padding:3px 9px; border-radius:999px; font-size:12px; margin-left:8px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:18px; }
+  .card { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:14px 16px; }
+  .k { color:#94a3b8; font-size:12px; margin-bottom:6px; }
+  .v { font-size:22px; font-weight:700; }
+  .panel { background:#1e293b; border:1px solid #334155; border-radius:12px; padding:16px; margin-bottom:16px; overflow-x:auto; }
+  .panel h2 { font-size:15px; margin:0 0 12px; color:#cbd5e1; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { padding:8px 10px; border-bottom:1px solid #334155; text-align:left; white-space:nowrap; }
+  th { color:#94a3b8; font-weight:600; }
+  .r { text-align:right; }
+  .badge { padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; }
+  .bull { background:#14532d; color:#86efac; }
+  .bear { background:#7f1d1d; color:#fca5a5; }
+  .bull-txt { color:#4ade80; }
+  .bear-txt { color:#f87171; }
+  .tabs { display:flex; gap:8px; margin-bottom:12px; }
+  .tab-btn { background:#0f172a; color:#94a3b8; border:1px solid #334155; border-radius:8px; padding:6px 14px; font-size:13px; cursor:pointer; font-weight:600; }
+  .tab-btn.active { background:#0284c7; color:#f8fafc; border-color:#38bdf8; }
+  .tab-pane { display:none; }
+  .tab-pane.active { display:block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bot Giả Lập 4h EMA(20/50) ATR 4×/2× <span class="tag">PAPER ONLY — KHÔNG TIỀN THẬT</span></h1>
+  <div class="sub">
+    Cập nhật: 2026-12-26 20:19:08 · Đóng nến 4h tiếp theo sau: <b>02:40:49</b>
+    · Rủi ro: <b>1.0%/lệnh</b> (tối đa 2.0×/coin)
+    · Phí Taker giả định: 0.10%/vòng · Tự tải lại mỗi 15 giây
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">Tổng tài sản (Equity)</div><div class="v">$4,000.00</div></div>
+    <div class="card"><div class="k">Lãi / Lỗ tổng</div><div class="v bull-txt">+0.00$ (+0.00%)</div></div>
+    <div class="card"><div class="k">Tiền mặt (Cash)</div><div class="v">$4,000.00</div></div>
+    <div class="card"><div class="k">PnL lệnh đang mở</div><div class="v">+0.00$</div></div>
+    <div class="card"><div class="k">Max Drawdown</div><div class="v">0.00%</div></div>
+    <div class="card"><div class="k">Lệnh đã đóng / WR</div><div class="v">0 (0.0%)</div></div>
+    <div class="card"><div class="k">Tổng phí Taker đã trừ</div><div class="v">-$0.00</div></div>
+    <div class="card"><div class="k">Tổng Funding ròng</div><div class="v">+0.00$</div></div>
+    <div class="card"><div class="k">Hôm nay (2026-12-26)</div><div class="v bull-txt">+0.00$ (+0.00%)</div></div>
+    <div class="card"><div class="k">Tháng này (2026-12)</div><div class="v bull-txt">+0.00$ (+0.00%)</div></div>
+    <div class="card"><div class="k">Năm nay (2026)</div><div class="v bull-txt">+0.00$ (+0.00%)</div></div>
+  </div>
+
+  <div class="panel"><h2>Đường cong vốn (Equity Curve)</h2><svg viewBox="0 0 760 170" style="width:100%;height:auto;display:block"><line x1="26" y1="85.0" x2="734" y2="85.0" stroke="#475569" stroke-dasharray="4,4" stroke-width="1"/><polyline fill="none" stroke="#22c55e" stroke-width="2.2" points="26.0,85.0 380.0,85.0 734.0,85.0"/><text x="26" y="16" fill="#94a3b8" font-size="11">Max $4,020.00</text><text x="26" y="162" fill="#94a3b8" font-size="11">Min $3,980.00</text><text x="734" y="81.0" text-anchor="end" fill="#94a3b8" font-size="10">Gốc $4,000</text></svg></div>
+
+  <div class="panel">
+    <h2>Thống kê lãi / lỗ theo Ngày · Tháng · Năm</h2>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('day', this)">Theo Ngày</button>
+      <button class="tab-btn" onclick="showTab('month', this)">Theo Tháng</button>
+      <button class="tab-btn" onclick="showTab('year', this)">Theo Năm</button>
+    </div>
+    <div id="pane-day" class="tab-pane active">
+      <table>
+        <thead><tr><th>Ngày</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
+        <tbody><tr><td><b>2026-12-26</b></td><td class='r'>$4,000.00</td><td class='r'>$4,000.00</td><td class='r bull-txt'><b>+0.00$ (+0.00%)</b></td><td class='r bull-txt'>+0.00$</td><td class='r'>0</td><td class='r'>+0.00$</td><td class='r'>+0.00$</td></tr></tbody>
+      </table>
+    </div>
+    <div id="pane-month" class="tab-pane">
+      <table>
+        <thead><tr><th>Tháng</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
+        <tbody><tr><td><b>2026-12</b></td><td class='r'>$4,000.00</td><td class='r'>$4,000.00</td><td class='r bull-txt'><b>+0.00$ (+0.00%)</b></td><td class='r bull-txt'>+0.00$</td><td class='r'>0</td><td class='r'>+0.00$</td><td class='r'>+0.00$</td></tr></tbody>
+      </table>
+    </div>
+    <div id="pane-year" class="tab-pane">
+      <table>
+        <thead><tr><th>Năm</th><th class='r'>Vốn đầu kỳ</th><th class='r'>Vốn cuối kỳ</th><th class='r'>Biến động ví (MTM)</th><th class='r'>Lãi chốt</th><th class='r'>Lệnh / WR</th><th class='r'>Phí chốt</th><th class='r'>Funding ròng</th></tr></thead>
+        <tbody><tr><td><b>2026</b></td><td class='r'>$4,000.00</td><td class='r'>$4,000.00</td><td class='r bull-txt'><b>+0.00$ (+0.00%)</b></td><td class='r bull-txt'>+0.00$</td><td class='r'>0</td><td class='r'>+0.00$</td><td class='r'>+0.00$</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Trạng thái 4 đồng coin (Nến 4h đã đóng)</h2>
+    <table>
+      <thead><tr><th>Coin</th><th class='r'>Giá Mark</th><th class='r'>EMA 20</th><th class='r'>EMA 50</th><th class='r'>Chênh EMA</th><th class='r'>ATR(14)</th><th class='r'>SL / TP dự kiến</th><th class='r'>Funding 8h</th><th>Trạng thái</th></tr></thead>
+      <tbody><tr><td><b>BTCUSDT</b></td><td class='r'>$49,372.90</td><td class='r'>$48,600.58</td><td class='r'>$47,581.71</td><td class='r'><span class='badge bull'>+2.14%</span></td><td class='r'>2.00%</td><td class='r'>-4.00% / +8.00%</td><td class='r'>+0.0035%</td><td>Đang chờ giao cắt</td></tr><tr><td><b>ETHUSDT</b></td><td class='r'>$1,577.54</td><td class='r'>$1,556.46</td><td class='r'>$1,527.48</td><td class='r'><span class='badge bull'>+1.90%</span></td><td class='r'>2.15%</td><td class='r'>-4.31% / +8.62%</td><td class='r'>+0.0004%</td><td>Đang chờ giao cắt</td></tr><tr><td><b>SOLUSDT</b></td><td class='r'>$60.20</td><td class='r'>$60.23</td><td class='r'>$59.42</td><td class='r'><span class='badge bull'>+1.38%</span></td><td class='r'>2.04%</td><td class='r'>-4.09% / +8.18%</td><td class='r'>+0.0074%</td><td>Đang chờ giao cắt</td></tr><tr><td><b>BNBUSDT</b></td><td class='r'>$467.82</td><td class='r'>$461.39</td><td class='r'>$455.11</td><td class='r'><span class='badge bull'>+1.38%</span></td><td class='r'>1.57%</td><td class='r'>-3.14% / +6.28%</td><td class='r'>+0.0000%</td><td>Đang chờ giao cắt</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Lệnh giả lập đang mở</h2>
+    <table>
+      <thead><tr><th>ID / Coin</th><th>Chiều</th><th class='r'>Giá vào</th><th class='r'>Giá Mark</th><th class='r'>SL</th><th class='r'>TP</th><th class='r'>Quy mô</th><th class='r'>PnL tạm</th></tr></thead>
+      <tbody><tr><td colspan='8' style='text-align:center;color:#94a3b8;padding:18px'>Chưa có lệnh nào mở — đang chờ tín hiệu giao cắt EMA(20/50) khi đóng nến 4h tiếp theo.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Lịch sử lệnh đã đóng (50 lệnh gần nhất)</h2>
+    <table>
+      <thead><tr><th>ID / Coin</th><th>Chiều</th><th>Giờ vào</th><th>Giờ ra</th><th class='r'>Giá vào</th><th class='r'>Giá ra</th><th class='r'>Quy mô</th><th class='r'>Lý do</th><th class='r'>PnL ròng</th></tr></thead>
+      <tbody><tr><td colspan='9' style='text-align:center;color:#94a3b8;padding:16px'>Chưa có lệnh nào đóng.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pane-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  try { localStorage.setItem('paper_pnl_tab', name); } catch (e) {}
+}
+try {
+  const saved = localStorage.getItem('paper_pnl_tab');
+  if (saved && document.getElementById('pane-' + saved)) {
+    const idx = {day:0, month:1, year:2}[saved];
+    showTab(saved, document.querySelectorAll('.tab-btn')[idx]);
+  }
+} catch (e) {}
+</script>
+</body>
+</html>

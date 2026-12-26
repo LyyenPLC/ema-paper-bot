@@ -1,0 +1,124 @@
+{
+  "created_at_ms": 1798288955049,
+  "last_poll_ms": 1798291148909,
+  "start_equity": 4000.0,
+  "cash": 4000.0,
+  "peak_equity": 4000.0,
+  "max_dd_pct": 0.0,
+  "next_trade_id": 1,
+  "total_fees_usd": 0.0,
+  "total_funding_usd": 0.0,
+  "realized_pnl_usd": 0.0,
+  "open_positions": {},
+  "last_signal_bar_ts": {
+    "BTCUSDT": 1798272000000,
+    "ETHUSDT": 1798272000000,
+    "SOLUSDT": 1798272000000,
+    "BNBUSDT": 1798272000000
+  },
+  "closed_trades": [],
+  "equity_history": [
+    [
+      1798288955049,
+      4000.0
+    ],
+    [
+      1798289912049,
+      4000.0
+    ],
+    [
+      1798290821598,
+      4000.0
+    ]
+  ],
+  "snapshots": {
+    "BTCUSDT": {
+      "mark_price": 49372.90196377,
+      "bid": 49370.8,
+      "ask": 49370.9,
+      "spread_bps": 0.020254866991057437,
+      "ema_fast": 48600.57723150611,
+      "ema_slow": 47581.71129574229,
+      "prev_ema_fast": 48531.26957166465,
+      "prev_ema_slow": 47513.250532303195,
+      "gap_pct": 2.1412973766981658,
+      "trend": "BULL (EMA20 > EMA50)",
+      "atr": 987.6156863750283,
+      "atr_pct": 2.0003192988326757,
+      "sl_est_pct": 4.000638597665351,
+      "tp_est_pct": 8.001277195330703,
+      "funding_rate_pct": 0.0034659999999999995,
+      "next_funding_ms": 1798300800000,
+      "last_closed_bar_ms": 1798272000000,
+      "last_closed_close": 49259.0
+    },
+    "ETHUSDT": {
+      "mark_price": 1577.54204651,
+      "bid": 1577.4,
+      "ask": 1577.41,
+      "spread_bps": 0.06339525993635689,
+      "ema_fast": 1556.4637961362787,
+      "ema_slow": 1527.4773738488461,
+      "prev_ema_fast": 1554.7263009927292,
+      "prev_ema_slow": 1525.6205319651256,
+      "gap_pct": 1.8976662295425237,
+      "trend": "BULL (EMA20 > EMA50)",
+      "atr": 33.98245644325037,
+      "atr_pct": 2.1541395057221986,
+      "sl_est_pct": 4.308279011444397,
+      "tp_est_pct": 8.616558022888794,
+      "funding_rate_pct": 0.000413,
+      "next_funding_ms": 1798300800000,
+      "last_closed_bar_ms": 1798272000000,
+      "last_closed_close": 1572.97
+    },
+    "SOLUSDT": {
+      "mark_price": 60.20292139,
+      "bid": 60.19,
+      "ask": 60.2,
+      "spread_bps": 1.6612675471393166,
+      "ema_fast": 60.23299246421071,
+      "ema_slow": 59.41528605734956,
+      "prev_ema_fast": 60.258570618338155,
+      "prev_ema_slow": 59.39182834540465,
+      "gap_pct": 1.376255945434432,
+      "trend": "BULL (EMA20 > EMA50)",
+      "atr": 1.2308080039203133,
+      "atr_pct": 2.0444323556111623,
+      "sl_est_pct": 4.088864711222325,
+      "tp_est_pct": 8.17772942244465,
+      "funding_rate_pct": 0.007402,
+      "next_funding_ms": 1798300800000,
+      "last_closed_bar_ms": 1798272000000,
+      "last_closed_close": 59.99
+    },
+    "BNBUSDT": {
+      "mark_price": 467.82,
+      "bid": 467.82,
+      "ask": 467.83,
+      "spread_bps": 0.21375514348294564,
+      "ema_fast": 461.3866017768156,
+      "ema_slow": 455.10771659308006,
+      "prev_ema_fast": 460.8851914375331,
+      "prev_ema_slow": 454.65701114789965,
+      "gap_pct": 1.3796481480777918,
+      "trend": "BULL (EMA20 > EMA50)",
+      "atr": 7.346598073946791,
+      "atr_pct": 1.5703899093554767,
+      "sl_est_pct": 3.1407798187109535,
+      "tp_est_pct": 6.281559637421907,
+      "funding_rate_pct": 0.0,
+      "next_funding_ms": 1798300800000,
+      "last_closed_bar_ms": 1798272000000,
+      "last_closed_close": 466.15
+    }
+  },
+  "daily_snapshots": {
+    "2026-12-26": {
+      "open_eq": 4000.0,
+      "high_eq": 4000.0,
+      "low_eq": 4000.0,
+      "close_eq": 4000.0
+    }
+  }
+}

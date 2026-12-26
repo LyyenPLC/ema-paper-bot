@@ -1,0 +1,1 @@
+trade_id,symbol,side,entry_time_local,exit_time_local,entry_price,exit_price,sl_price,tp_price,notional_usd,qty,gross_pnl_usd,fees_usd,funding_usd,net_pnl_usd,r_mult,reason,equity_after
